@@ -55,5 +55,5 @@ metrics:
     validation_errors: true
     clients: true
     tunnels: true
-  routes: []                   # - {name: room, host: www.tiktok.com, path: /room/:room_id/*, capture: [room_id]}
+  routes: []                   # - {name: room, host: www.example.com, path: /room/:room_id/*, capture: [room_id]}
                                # capture turns a path parameter into a label: one series per distinct value

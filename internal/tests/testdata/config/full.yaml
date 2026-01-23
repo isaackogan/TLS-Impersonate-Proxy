@@ -48,6 +48,6 @@ metrics:
     tunnels: true
   routes:
     - name: room
-      host: www.tiktok.com
+      host: www.example.com
       path: /room/:room_id/*
       capture: [room_id]

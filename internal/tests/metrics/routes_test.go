@@ -9,8 +9,8 @@ import (
 
 func TestMatcher(t *testing.T) {
 	m, err := metrics.NewMatcher([]metrics.Route{
-		{Name: "room", Host: "www.tiktok.com", Path: "/room/:room_id/*", Capture: []string{"room_id"}},
-		{Name: "profile", Host: "*.tiktok.com", Path: "/@:handle"},
+		{Name: "room", Host: "www.example.com", Path: "/room/:room_id/*", Capture: []string{"room_id"}},
+		{Name: "profile", Host: "*.example.com", Path: "/@:handle"},
 		{Name: "api", Host: "api.example", Path: "/v1/*", Capture: nil},
 	})
 	if err != nil {
@@ -19,15 +19,15 @@ func TestMatcher(t *testing.T) {
 	cases := []struct {
 		host, path, wantName, wantRoom string
 	}{
-		{"www.tiktok.com", "/room/7421/live", "room", "7421"},
-		{"WWW.TIKTOK.COM", "/room/7421", "room", "7421"},
-		{"m.tiktok.com", "/@scout", "profile", ""},
-		{"m.tiktok.com", "/@scout/video", "", ""},
-		{"tiktok.com", "/@scout", "", ""},
+		{"www.example.com", "/room/7421/live", "room", "7421"},
+		{"WWW.EXAMPLE.COM", "/room/7421", "room", "7421"},
+		{"m.example.com", "/@scout", "profile", ""},
+		{"m.example.com", "/@scout/video", "", ""},
+		{"example.com", "/@scout", "", ""},
 		{"api.example", "/v1", "api", ""},
 		{"api.example", "/v1/a/b", "api", ""},
 		{"api.example", "/v2/a", "", ""},
-		{"www.tiktok.com", "/room//live", "", ""},
+		{"www.example.com", "/room//live", "", ""},
 	}
 	for _, tc := range cases {
 		name, labels := m.Match(tc.host, tc.path)
