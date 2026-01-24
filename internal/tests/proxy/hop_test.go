@@ -18,7 +18,7 @@ func TestHopRefusalIsA502CarryingTheVerdict(t *testing.T) {
 		return &testutil.HopReply{
 			Status: 407,
 			Header: http.Header{
-				"X-Oxylabs-Error":    {"bad-auth"},
+				"X-Vendor-Error":     {"bad-auth"},
 				"Proxy-Authenticate": {`Basic realm="oxy"`},
 				"X-Tip-Error":        {"spoofed"},
 				"Content-Type":       {"text/plain"},
@@ -35,7 +35,7 @@ func TestHopRefusalIsA502CarryingTheVerdict(t *testing.T) {
 	want := map[string]string{
 		"X-Tip-Proxy-Status": "407",
 		"X-Tip-Proxy-Error":  "Auth failed: wrong credentials",
-		"X-Oxylabs-Error":    "bad-auth",
+		"X-Vendor-Error":     "bad-auth",
 		"Proxy-Authenticate": "",
 		"Content-Type":       "",
 		"X-Hop-Private":      "",

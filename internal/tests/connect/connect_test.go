@@ -107,11 +107,11 @@ func TestBytesBehindTheStatusLineReachTheTunnel(t *testing.T) {
 func TestRefusalKeepsStatusHeadersAndBody(t *testing.T) {
 	hop := testutil.NewHop(t)
 	hop.Reply(func(*http.Request) *testutil.HopReply {
-		return &testutil.HopReply{Status: 407, Header: http.Header{"X-Oxylabs-Error": {"bad-auth"}}, Body: "Auth failed\r\nsecond line\n"}
+		return &testutil.HopReply{Status: 407, Header: http.Header{"X-Vendor-Error": {"bad-auth"}}, Body: "Auth failed\r\nsecond line\n"}
 	})
 	_, err := dialer(t, "http://"+hop.Addr).DialContext(context.Background(), "tcp", "example.invalid:443")
 	e := hopError(t, err)
-	if e.Phase != connect.PhaseConnect || e.Verdict == nil || e.Verdict.Status != 407 || e.Verdict.Header.Get("X-Oxylabs-Error") != "bad-auth" {
+	if e.Phase != connect.PhaseConnect || e.Verdict == nil || e.Verdict.Status != 407 || e.Verdict.Header.Get("X-Vendor-Error") != "bad-auth" {
 		t.Fatalf("%+v", e)
 	}
 	if e.Verdict.Line() != "Auth failed" || string(e.Verdict.Body) != "Auth failed\r\nsecond line\n" {
