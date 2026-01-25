@@ -48,7 +48,7 @@ func observe(t *testing.T, client *http.Client, headers ...string) fingerprint {
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode == http.StatusBadGateway {
+	if resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusGatewayTimeout {
 		t.Skipf("live fingerprint service unreachable through tip: %s", resp.Header.Get("X-Tip-Error"))
 	}
 	if resp.StatusCode != http.StatusOK {
