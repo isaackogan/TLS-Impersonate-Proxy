@@ -1,36 +1,31 @@
-# TLS-Impersonate-Proxy: A light-weight MITM proxy for scraping
-
-TLS Impersonate Proxy. Point any HTTP client at TIP as an ordinary HTTP proxy, describe the browser you want with `X-Tip-*` headers, and the destination sees that browser's TLS, HTTP/2 and header fingerprint. The response comes back untouched.
+# TLS Impersonate Proxy
 
 [![ci](https://github.com/isaackogan/tls-impersonate-proxy/actions/workflows/ci.yml/badge.svg)](https://github.com/isaackogan/tls-impersonate-proxy/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/isaackogan/tls-impersonate-proxy)](https://github.com/isaackogan/tls-impersonate-proxy/releases)
+[![license](https://img.shields.io/github/license/isaackogan/tls-impersonate-proxy)](LICENSE)
 
-TIP replaces per-language fingerprint libraries with one network hop. It is built on [surf](https://github.com/enetx/surf) for the fingerprint, [goproxy](https://github.com/elazarl/goproxy) for the proxy, and [zog](https://github.com/Oudwins/zog) for validation. When a behaviour is in doubt, surf's behaviour is the specification.
+TIP is an HTTP proxy that makes any client look like a real browser on the wire. Point your HTTP library at it, name the browser you want in `X-Tip-*` request headers, and the destination sees that browser's TLS ClientHello, HTTP/2 settings and header order. The response comes back as the destination sent it.
 
-## How it works
+One network hop replaces a fingerprint library per language.
 
 ```
-client ──(your library, your headers, X-Tip-*)──▶ TIP ──(Chrome 152 or Firefox 148 fingerprint)──▶ destination
-                                                   │ validates X-Tip-*, builds a surf client, strips X-Tip-*
-client ◀──────────(status, headers, body as sent)── TIP ◀──────────────────────────────────────── destination
+client ── request + X-Tip-* ──▶ TIP ── a browser's fingerprint ──▶ destination
+client ◀── response, as sent ── TIP ◀───────────────────────────── destination
 ```
 
 ## Quick start
 
 ```sh
+touch tip.yaml   # an empty file is a valid configuration
 docker run -d --name tip -p 8080:8080 -v tip-ca:/var/lib/tip \
-  -v "$PWD/tip.yaml:/etc/tip/tip.yaml:ro" ghcr.io/isaackogan/tls-impersonate-proxy:1
-  
+  -v "$PWD/tip.yaml:/etc/tip/tip.yaml:ro" ghcr.io/isaackogan/tls-impersonate-proxy:edge
+
 curl -s http://localhost:8080/ca.pem -o tip-ca.pem
 
 curl -s --proxy http://localhost:8080 --cacert tip-ca.pem \
   -H "X-Tip-Browser: Chrome" -H "X-Tip-Os: Windows" https://tls.browserleaks.com/json
 ```
 
-An empty `tip.yaml` is a valid configuration. The last command prints the User-Agent, JA4 and HTTP/2 fingerprint the destination observed, which are Chrome's.
-
-> [!IMPORTANT]
-> In CA mode TIP terminates TLS with a certificate it signs. Your client must trust `/ca.pem`, or use plain mode below.
+The last command prints the User-Agent, JA4 and HTTP/2 fingerprint the destination observed, which are Chrome's.
 
 ## Connection modes
 
@@ -39,8 +34,7 @@ An empty `tip.yaml` is a valid configuration. The last command prints the User-A
 | CA (preferred) | `https://…` | your client, trusting TIP's CA | yes | anywhere; URLs stay as they are |
 | Plain | `http://…` plus `X-Tip-Scheme: https` | none | no | private networks where installing a CA is impractical |
 
-> [!WARNING]
-> Plain mode sends the request, its headers and cookies to TIP in cleartext.
+In CA mode TIP terminates TLS with a certificate it signs, so your client must trust `/ca.pem`. Plain mode needs no CA, and sends the request, its headers and cookies to TIP in cleartext.
 
 ## Directives
 
@@ -90,9 +84,9 @@ When `X-Tip-Browser` applies, the profile owns User-Agent, Accept, Accept-Encodi
 
 </details>
 
-> [!NOTE]
-> Every `X-Tip-*` header is removed before the request leaves TIP. Redirects, cookies and retries stay your library's job; TIP returns the destination's `3xx` and `Set-Cookie` as they are.
-> When the destination compresses with an encoding you did not offer, TIP decodes the body and the response arrives without `Content-Length` or `Content-Encoding`; `X-Tip-Keep: Accept-Encoding` gets you the origin's bytes and length as sent.
+Every `X-Tip-*` header is removed before the request leaves TIP. Redirects, cookies and retries stay your library's job; TIP returns the destination's `3xx` and `Set-Cookie` as they are.
+
+When the destination compresses with an encoding you did not offer, TIP decodes the body and the response arrives without `Content-Length` or `Content-Encoding`; `X-Tip-Keep: Accept-Encoding` gets you the origin's bytes and length as sent.
 
 ## Examples
 
@@ -116,22 +110,6 @@ print(body["user_agent"])
 print(body["ja4"], body["akamai_hash"])
 ```
 
-<!-- example: ca-node-fetch-basic.js -->
-```javascript
-// Chrome fingerprint through TIP with Node's built-in fetch in CA mode (undici ProxyAgent).
-// Run: curl -s http://localhost:8080/ca.pem -o tip-ca.pem && NODE_EXTRA_CA_CERTS=tip-ca.pem node ca-node-fetch-basic.js
-// Prints: the user agent, JA4 and HTTP/2 fingerprint the destination observed.
-import { ProxyAgent } from "undici";
-
-const r = await fetch("https://tls.browserleaks.com/json", {
-  dispatcher: new ProxyAgent("http://localhost:8080"),
-  headers: { "X-Tip-Browser": "Chrome", "X-Tip-Os": "Windows" },
-});
-const body = await r.json();
-console.log(body.user_agent);
-console.log(body.ja4, body.akamai_hash);
-```
-
 <!-- example: plain-shell-curl-basic.sh -->
 ```sh
 #!/bin/sh
@@ -143,12 +121,7 @@ curl -s --proxy http://localhost:8080 \
   http://tls.browserleaks.com/json
 ```
 
-| | Python | Node | Go | Java | C# | Ruby | PHP | Rust | Shell |
-|---|---|---|---|---|---|---|---|---|---|
-| CA mode | [requests](docs/examples/ca-python-requests-basic.py), [httpx](docs/examples/ca-python-httpx-basic.py), [aiohttp](docs/examples/ca-python-aiohttp-basic.py) | [fetch](docs/examples/ca-node-fetch-basic.js), [axios](docs/examples/ca-node-axios-basic.js), [got](docs/examples/ca-node-got-basic.js) | [net/http](docs/examples/ca-go-nethttp-basic.go) | [OkHttp](docs/examples/ca-java-okhttp-basic.java) | [HttpClient](docs/examples/ca-csharp-httpclient-basic.cs) | [Net::HTTP](docs/examples/ca-ruby-nethttp-basic.rb) | [Guzzle](docs/examples/ca-php-guzzle-basic.php) | [reqwest](docs/examples/ca-rust-reqwest-basic.rs) | [curl](docs/examples/ca-shell-curl-basic.sh) |
-| Plain mode | [requests](docs/examples/plain-python-requests-basic.py), [httpx](docs/examples/plain-python-httpx-basic.py), [aiohttp](docs/examples/plain-python-aiohttp-basic.py) | [fetch](docs/examples/plain-node-fetch-basic.js), [axios](docs/examples/plain-node-axios-basic.js), [got](docs/examples/plain-node-got-basic.js) | [net/http](docs/examples/plain-go-nethttp-basic.go) | [OkHttp](docs/examples/plain-java-okhttp-basic.java) | [HttpClient](docs/examples/plain-csharp-httpclient-basic.cs) | [Net::HTTP](docs/examples/plain-ruby-nethttp-basic.rb) | [Guzzle](docs/examples/plain-php-guzzle-basic.php) | [reqwest](docs/examples/plain-rust-reqwest-basic.rs) | [curl](docs/examples/plain-shell-curl-basic.sh) |
-
-Upstream proxies, kept headers, HTTP/2 settings, random OS, inference, error handling, proxy auth, WebSockets and HTTP/3 are in [docs/README.md](docs/README.md), one runnable file each under [docs/examples](docs/examples).
+[docs/README.md](docs/README.md) has the same request for Python, Node, Go, Java, C#, Ruby, PHP, Rust and curl, in both modes, and the further cases: upstream proxies, kept headers, HTTP/2 settings, inference, error handling, proxy auth, WebSockets and HTTP/3. Each is one runnable file under [docs/examples](docs/examples).
 
 ## Configuration
 
@@ -214,6 +187,6 @@ X-Tip-Error: Timeout: must be a duration such as 15s or 500ms
 
 An upstream failure is a `502`, or a `504` when it was a timeout, with one `X-Tip-Error` naming the kind: `dial`, `tls`, `timeout`, `proxy`, `proxy_rejected` or `read`. When the proxy named in `X-Tip-Proxy` refuses the CONNECT, `X-Tip-Proxy-Status` carries its raw status code, `X-Tip-Proxy-Error` the first line of its body, and its own headers are relayed, so a vendor's `407` and its error header reach you as the vendor sent them. A failure before the tunnel is up names its phase, `proxy-dial`, `proxy-tls` or `proxy-connect`; anything after it is the origin's. TIP removes any `X-Tip-*` header an origin sends, so those headers are always TIP's own. Every response TIP generates also carries an RFC 9209 `Proxy-Status` entry named `tip`, with a typed `error`, the `next-hop` it was talking to and, for a refused CONNECT, the hop's code as `received-status`; an origin's own `Proxy-Status` passes through untouched, so the `X-Tip-*` headers are the ones to trust. Credentials never travel in any of this: the userinfo of any URL inside an error message, a hop's body line or a build failure is replaced with `***` before it reaches a header or the log. A missing or wrong credential for TIP itself is a `407`.
 
-## Built on
+## License
 
-[surf](https://github.com/enetx/surf), [goproxy](https://github.com/elazarl/goproxy), [zog](https://github.com/Oudwins/zog), [prometheus/client_golang](https://github.com/prometheus/client_golang). MIT.
+MIT. Built on [surf](https://github.com/enetx/surf) for the fingerprint, [goproxy](https://github.com/elazarl/goproxy) for the proxy, [zog](https://github.com/Oudwins/zog) for validation and [prometheus/client_golang](https://github.com/prometheus/client_golang) for metrics.
