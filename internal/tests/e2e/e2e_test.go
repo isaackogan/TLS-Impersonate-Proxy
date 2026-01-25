@@ -93,7 +93,8 @@ func TestEndToEnd(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(body), `\"Google Chrome\";v=\"`+testutil.ChromeVersion()+`\"`) {
+	version := testutil.ChromeVersion()
+	if resp.StatusCode != 200 || !(strings.Contains(string(body), "Chrome/"+version) || strings.Contains(string(body), "CriOS/"+version)) {
 		t.Fatalf("status %d body %s", resp.StatusCode, body)
 	}
 	metrics, err := http.Get(tp.adminURL + "/metrics")
