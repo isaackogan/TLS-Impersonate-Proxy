@@ -22,13 +22,15 @@ type Hop struct {
 }
 
 // HopReply is the hop's answer to a CONNECT. A nil reply or a 2xx status tunnels, with Banner written right
-// after the status line before any target bytes; a non-2xx status is sent with Header and Body; Stall never answers.
+// after the status line before any target bytes; a non-2xx status is sent with Header and Body; Stall never answers;
+// Drop answers 200, takes the first bytes the client sends and closes without a byte back.
 type HopReply struct {
 	Status int
 	Header http.Header
 	Body   string
 	Banner string
 	Stall  bool
+	Drop   bool
 }
 
 func NewHop(t testing.TB) *Hop { return newHop(t, listen(t)) }
@@ -81,7 +83,8 @@ func (h *Hop) accept() {
 
 func (h *Hop) handle(conn net.Conn) {
 	defer conn.Close()
-	req, err := http.ReadRequest(bufio.NewReader(conn))
+	br := bufio.NewReader(conn)
+	req, err := http.ReadRequest(br)
 	if err != nil {
 		return
 	}
@@ -95,6 +98,11 @@ func (h *Hop) handle(conn net.Conn) {
 	}
 	if r != nil && r.Stall {
 		<-h.done
+		return
+	}
+	if r != nil && r.Drop {
+		io.WriteString(conn, "HTTP/1.1 200 Connection established\r\n\r\n")
+		br.Read(make([]byte, 1))
 		return
 	}
 	if r != nil && r.Status != 0 && r.Status/100 != 2 {
