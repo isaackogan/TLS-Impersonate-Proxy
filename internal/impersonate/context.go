@@ -4,11 +4,10 @@ import (
 	"context"
 	"net/http"
 	"net/textproto"
-	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 
-	ehttp "github.com/enetx/http"
 	"github.com/enetx/surf"
 )
 
@@ -21,11 +20,12 @@ type keep struct {
 	names    []string
 }
 
-// Capture collects what the transport did with a request: the final outbound header lines, and whether a
-// connection to the origin was obtained, which is what separates a dial timeout from a headers timeout.
+// Capture collects what the transport did with a request: the header lines it wrote, in the order it wrote them,
+// and whether a connection to the origin was obtained, which is what separates a dial timeout from a headers timeout.
 type Capture struct {
 	Headers   []string
 	Connected atomic.Bool
+	mu        sync.Mutex
 }
 
 func WithKeep(ctx context.Context, original http.Header, names []string) context.Context {
@@ -36,48 +36,45 @@ func WithCapture(ctx context.Context, c *Capture) context.Context {
 	return context.WithValue(ctx, captureKey{}, c)
 }
 
-func finalize(req *surf.Request) error {
-	r := req.GetRequest()
-	ctx := r.Context()
-	if k, ok := ctx.Value(keepKey{}).(keep); ok {
-		for _, name := range k.names {
-			r.Header.Del(name)
-			for _, value := range k.original.Values(name) {
-				r.Header.Add(name, value)
-			}
-		}
+func (c *Capture) wrote(name string, values []string) {
+	if strings.HasPrefix(name, ":") || strings.EqualFold(name, "Host") {
+		return
 	}
-	if c, ok := ctx.Value(captureKey{}).(*Capture); ok {
-		c.Headers = lines(r.Header)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, value := range values {
+		c.Headers = append(c.Headers, strings.ToLower(name)+": "+value)
+	}
+}
+
+func kept(ctx context.Context) (keep, map[string]bool) {
+	k, _ := ctx.Value(keepKey{}).(keep)
+	names := map[string]bool{}
+	for _, name := range k.names {
+		names[textproto.CanonicalMIMEHeaderKey(name)] = true
+	}
+	return k, names
+}
+
+// own clears what the profile owns from the caller's request, so surf fills it for the protocol actually spoken.
+func own(req *surf.Request) error {
+	r := req.GetRequest()
+	_, names := kept(r.Context())
+	for _, name := range owned(r.Method) {
+		if !names[name] {
+			r.Header.Del(name)
+		}
 	}
 	return nil
 }
 
-func lines(h ehttp.Header) []string {
-	seen := map[string]bool{ehttp.HeaderOrderKey: true, ehttp.PHeaderOrderKey: true}
-	var out []string
-	emit := func(name string) {
-		key := textproto.CanonicalMIMEHeaderKey(name)
-		if seen[key] {
-			return
-		}
-		seen[key] = true
-		for _, value := range h[key] {
-			out = append(out, strings.ToLower(key)+": "+value)
-		}
+// finalize hands kept headers back as the caller sent them. A kept header the caller did not send stays present
+// and empty, which is how surf is told not to supply the profile's value.
+func finalize(req *surf.Request) error {
+	r := req.GetRequest()
+	k, names := kept(r.Context())
+	for name := range names {
+		r.Header[name] = append([]string{}, k.original.Values(name)...)
 	}
-	for _, name := range h[ehttp.HeaderOrderKey] {
-		emit(name)
-	}
-	rest := make([]string, 0, len(h))
-	for key := range h {
-		if !seen[key] {
-			rest = append(rest, key)
-		}
-	}
-	slices.Sort(rest)
-	for _, key := range rest {
-		emit(key)
-	}
-	return out
+	return nil
 }

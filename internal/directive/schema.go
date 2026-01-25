@@ -41,7 +41,7 @@ var (
 	browsers     = newEnum("Chrome", "Firefox", "Edge", "Random")
 	oses         = newEnum("Windows", "MacOS", "Linux", "Android", "IOS", "Random")
 	concreteOs   = oses.lower[:5]
-	jaPresets    = newEnum("Android", "Chrome", "Chrome58", "Chrome62", "Chrome70", "Chrome72", "Chrome83", "Chrome87", "Chrome96", "Chrome100", "Chrome102", "Chrome106", "Chrome120", "Chrome120PQ", "Chrome152", "Edge", "Edge85", "Edge106", "Firefox", "Firefox55", "Firefox56", "Firefox63", "Firefox65", "Firefox99", "Firefox102", "Firefox105", "Firefox120", "Firefox148", "IOS", "IOS11", "IOS12", "IOS13", "IOS14", "Randomized", "RandomizedALPN", "RandomizedNoALPN", "Safari")
+	jaPresets    = newEnum("Android", "Chrome", "Chrome158", "Edge", "Edge85", "Edge106", "Firefox", "Firefox55", "Firefox56", "Firefox63", "Firefox65", "Firefox99", "Firefox102", "Firefox105", "Firefox120", "Firefox148", "Firefox160", "IOS", "IOS11", "IOS12", "IOS13", "IOS14", "Randomized", "RandomizedALPN", "RandomizedNoALPN", "Safari", "Safari26_3")
 	dotProviders = newEnum("AdGuard", "Google", "Cloudflare", "Quad9", "Switch", "CIRAShield", "Ali", "Quad101", "SB", "Forge", "LibreDNS")
 	proxySchemes = []string{"http", "https", "socks4", "socks4a", "socks5", "socks5h"}
 	profileID    = regexp.MustCompile(`^[0-9a-f]{12}$`)

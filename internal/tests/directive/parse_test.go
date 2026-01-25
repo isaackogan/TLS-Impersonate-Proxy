@@ -30,7 +30,7 @@ func TestParseAcceptsEveryShapeCaseInsensitively(t *testing.T) {
 	h := headers(
 		"x-tip-browser", "CHROME",
 		"X-TIP-OS", "IOS, Android",
-		"X-Tip-Ja", "chrome120pq",
+		"X-Tip-Ja", "chrome158",
 		"X-Tip-Http2Settings", "HEADERTABLESIZE=65536; EnablePush=0",
 		"X-Tip-Http3Settings", "Grease=true; QpackMaxTableCapacity=65536; MaxFieldSectionSize=\"262144\"",
 		"X-Tip-ForceHttp", "2",
@@ -50,7 +50,7 @@ func TestParseAcceptsEveryShapeCaseInsensitively(t *testing.T) {
 	if len(issues) > 0 {
 		t.Fatalf("unexpected issues: %v", issues)
 	}
-	if strings.Join(d.Browser, ",") != "chrome" || strings.Join(d.Os, ",") != "ios,android" || d.Ja != "chrome120pq" {
+	if strings.Join(d.Browser, ",") != "chrome" || strings.Join(d.Os, ",") != "ios,android" || d.Ja != "chrome158" {
 		t.Fatalf("browser/os/ja: %+v", d)
 	}
 	if d.Http2Settings == nil || *d.Http2Settings.HeaderTableSize != 65536 || *d.Http2Settings.EnablePush != 0 || d.Http2Settings.MaxFrameSize != nil {

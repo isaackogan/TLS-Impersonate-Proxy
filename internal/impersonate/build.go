@@ -24,17 +24,14 @@ type Options struct {
 }
 
 var jaPresets = map[string]func(*surf.JA) *surf.Builder{
-	"android": (*surf.JA).Android, "chrome": (*surf.JA).Chrome, "chrome58": (*surf.JA).Chrome58, "chrome62": (*surf.JA).Chrome62,
-	"chrome70": (*surf.JA).Chrome70, "chrome72": (*surf.JA).Chrome72, "chrome83": (*surf.JA).Chrome83, "chrome87": (*surf.JA).Chrome87,
-	"chrome96": (*surf.JA).Chrome96, "chrome100": (*surf.JA).Chrome100, "chrome102": (*surf.JA).Chrome102, "chrome106": (*surf.JA).Chrome106,
-	"chrome120": (*surf.JA).Chrome120, "chrome120pq": (*surf.JA).Chrome120PQ, "chrome152": (*surf.JA).Chrome152,
+	"android": (*surf.JA).Android, "chrome": (*surf.JA).Chrome, "chrome158": (*surf.JA).Chrome158,
 	"edge": (*surf.JA).Edge, "edge85": (*surf.JA).Edge85, "edge106": (*surf.JA).Edge106,
 	"firefox": (*surf.JA).Firefox, "firefox55": (*surf.JA).Firefox55, "firefox56": (*surf.JA).Firefox56, "firefox63": (*surf.JA).Firefox63,
 	"firefox65": (*surf.JA).Firefox65, "firefox99": (*surf.JA).Firefox99, "firefox102": (*surf.JA).Firefox102, "firefox105": (*surf.JA).Firefox105,
-	"firefox120": (*surf.JA).Firefox120, "firefox148": (*surf.JA).Firefox148,
+	"firefox120": (*surf.JA).Firefox120, "firefox148": (*surf.JA).Firefox148, "firefox160": (*surf.JA).Firefox160,
 	"ios": (*surf.JA).IOS, "ios11": (*surf.JA).IOS11, "ios12": (*surf.JA).IOS12, "ios13": (*surf.JA).IOS13, "ios14": (*surf.JA).IOS14,
 	"randomized": (*surf.JA).Randomized, "randomizedalpn": (*surf.JA).RandomizedALPN, "randomizednoalpn": (*surf.JA).RandomizedNoALPN,
-	"safari": (*surf.JA).Safari,
+	"safari": (*surf.JA).Safari, "safari26_3": (*surf.JA).Safari26_3,
 }
 
 var dotProviders = map[string]func(*surf.DNSOverTLS) *surf.Builder{
@@ -63,7 +60,7 @@ func Build(s directive.Spec, o Options) (*Client, error) {
 		if s.Os != "" && !slices.Contains(f.oses, s.Os) {
 			return nil, fmt.Errorf("%s is not available on %s", s.Browser, s.Os)
 		}
-		b = f.base(impersonateOs(b.Impersonate(), s.Os))
+		b = f.base(impersonateOs(b.Impersonate(), s.Os)).With(own, 0)
 		if f.headers != nil {
 			overrides := f.headers(s.Os)
 			b = b.With(func(req *surf.Request) error {

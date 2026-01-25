@@ -76,7 +76,7 @@ func TestLiveFingerprints(t *testing.T) {
 
 	chrome := observe(t, client, "X-Tip-Browser", "Chrome", "X-Tip-Os", "Windows")
 	t.Run("chrome profile reaches the wire", func(t *testing.T) {
-		if !strings.Contains(chrome.UserAgent, "Chrome/152") || !strings.Contains(chrome.UserAgent, "Windows") {
+		if !strings.Contains(chrome.UserAgent, "Chrome/"+testutil.ChromeVersion()) || !strings.Contains(chrome.UserAgent, "Windows") {
 			t.Errorf("user agent %q", chrome.UserAgent)
 		}
 		if chrome.HTTPVersion != "h2" {
@@ -92,7 +92,7 @@ func TestLiveFingerprints(t *testing.T) {
 
 	firefox := observe(t, client, "X-Tip-Browser", "Firefox", "X-Tip-Os", "Linux")
 	t.Run("firefox profile reaches the wire", func(t *testing.T) {
-		if !strings.Contains(firefox.UserAgent, "Firefox/148") {
+		if !strings.Contains(firefox.UserAgent, "Firefox/"+testutil.FirefoxVersion()) {
 			t.Errorf("user agent %q", firefox.UserAgent)
 		}
 		if firefox.HTTP2.Akamai != firefoxAkamai {
@@ -131,7 +131,7 @@ func TestLiveFingerprints(t *testing.T) {
 
 	edge := observe(t, client, "X-Tip-Browser", "Edge", "X-Tip-Os", "Windows")
 	t.Run("edge shares chrome's fingerprint with its own identity", func(t *testing.T) {
-		if !strings.HasSuffix(edge.UserAgent, "Edg/152.0.0.0") {
+		if !strings.HasSuffix(edge.UserAgent, "Edg/"+testutil.ChromeVersion()+".0.0.0") {
 			t.Errorf("user agent %q", edge.UserAgent)
 		}
 		if edge.HTTP2.Akamai != chromeAkamai || edge.TLS.JA4 != chrome.TLS.JA4 {

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/enetx/http2"
 	"github.com/enetx/surf/profiles"
 	"github.com/enetx/surf/profiles/chrome"
 )
@@ -82,7 +81,7 @@ func profileFor(f *family, os string) Profile {
 	if os == "ios" {
 		p.Fidelity = "low"
 	}
-	if f.hints {
+	if f.hints && os != "ios" {
 		p.SecChUa = chrome.SecCHUA
 		if f.headers != nil {
 			p.SecChUa = f.headers(os)["sec-ch-ua"]
@@ -112,29 +111,4 @@ func fingerprintDigest(v profiles.Variant) string {
 	v.ConfigureH2(rec)
 	b.WriteString(rec.String())
 	return b.String()
-}
-
-type h2recorder struct{ parts []string }
-
-func (r *h2recorder) add(name string, v any) profiles.H2Config {
-	r.parts = append(r.parts, fmt.Sprintf("%s=%v", name, v))
-	return r
-}
-
-func (r *h2recorder) String() string { return strings.Join(r.parts, ";") }
-
-func (r *h2recorder) HeaderTableSize(v uint32) profiles.H2Config      { return r.add("hts", v) }
-func (r *h2recorder) EnablePush(v uint32) profiles.H2Config           { return r.add("push", v) }
-func (r *h2recorder) MaxConcurrentStreams(v uint32) profiles.H2Config { return r.add("mcs", v) }
-func (r *h2recorder) InitialWindowSize(v uint32) profiles.H2Config    { return r.add("iws", v) }
-func (r *h2recorder) MaxFrameSize(v uint32) profiles.H2Config         { return r.add("mfs", v) }
-func (r *h2recorder) MaxHeaderListSize(v uint32) profiles.H2Config    { return r.add("mhls", v) }
-func (r *h2recorder) NoRFC7540Priorities(v uint32) profiles.H2Config  { return r.add("norfc", v) }
-func (r *h2recorder) ConnectionFlow(v uint32) profiles.H2Config       { return r.add("flow", v) }
-func (r *h2recorder) InitialStreamID(v uint32) profiles.H2Config      { return r.add("sid", v) }
-func (r *h2recorder) PriorityParam(v http2.PriorityParam) profiles.H2Config {
-	return r.add("prio", v)
-}
-func (r *h2recorder) PriorityFrames(v []http2.PriorityFrame) profiles.H2Config {
-	return r.add("frames", v)
 }

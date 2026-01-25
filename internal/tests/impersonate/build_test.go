@@ -53,7 +53,7 @@ func TestImpersonationOwnsHeadersAndUsesHTTP2(t *testing.T) {
 		t.Fatalf("proto %s", resp.Proto)
 	}
 	seen := up.Last(t)
-	if !strings.Contains(seen.Header.Get("User-Agent"), "Chrome/152") || !strings.Contains(seen.Header.Get("User-Agent"), "Macintosh") {
+	if !strings.Contains(seen.Header.Get("User-Agent"), "Chrome/"+testutil.ChromeVersion()) || !strings.Contains(seen.Header.Get("User-Agent"), "Macintosh") {
 		t.Fatalf("ua %q", seen.Header.Get("User-Agent"))
 	}
 	if seen.Header.Get("Accept") == "application/json" || seen.Header.Get("Cookie") != "a=b" {

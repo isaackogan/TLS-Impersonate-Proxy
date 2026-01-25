@@ -42,6 +42,12 @@ func TestCatalogueShape(t *testing.T) {
 				t.Fatalf("edge identity %+v", p)
 			}
 		case "Chrome":
+			if p.Os == "IOS" {
+				if p.SecChUa != "" || p.SecChUaPlatform != "" || p.SecChUaMobile != "" {
+					t.Fatalf("chrome on ios sends no client hints: %+v", p)
+				}
+				break
+			}
 			if !strings.Contains(p.SecChUa, `"Google Chrome"`) || p.SecChUaPlatform == "" || p.SecChUaMobile == "" {
 				t.Fatalf("chrome hints %+v", p)
 			}
@@ -73,7 +79,7 @@ func TestProfileYieldsItsExactUserAgent(t *testing.T) {
 		if seen.Header.Get("User-Agent") != p.UserAgent {
 			t.Fatalf("%s/%s: wire ua %q, catalogue %q", p.Browser, p.Os, seen.Header.Get("User-Agent"), p.UserAgent)
 		}
-		if p.SecChUa != "" && seen.Header.Get("Sec-Ch-Ua") != p.SecChUa {
+		if seen.Header.Get("Sec-Ch-Ua") != p.SecChUa {
 			t.Fatalf("%s/%s: wire sec-ch-ua %q, catalogue %q", p.Browser, p.Os, seen.Header.Get("Sec-Ch-Ua"), p.SecChUa)
 		}
 	}

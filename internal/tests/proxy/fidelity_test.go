@@ -22,7 +22,7 @@ func TestUpstreamProxyDirectiveRoutesEgress(t *testing.T) {
 	if len(connects) != 1 || !strings.HasSuffix(connects[0], strings.TrimPrefix(h.upstream.URL, "https://")) {
 		t.Fatalf("upstream proxy saw connects %v", connects)
 	}
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/152") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/"+testutil.ChromeVersion()) {
 		t.Fatalf("profile lost through the upstream proxy: %q", ua)
 	}
 }

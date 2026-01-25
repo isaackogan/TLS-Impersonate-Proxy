@@ -15,6 +15,7 @@ import (
 
 	"github.com/isaackogan/tls-impersonate-proxy/internal/directive"
 	"github.com/isaackogan/tls-impersonate-proxy/internal/proxy"
+	"github.com/isaackogan/tls-impersonate-proxy/internal/tests/testutil"
 )
 
 func TestRandomOsIsStickyPerTunnel(t *testing.T) {
@@ -42,11 +43,11 @@ func TestPolicyDefaultsAndDeny(t *testing.T) {
 	}
 	h := newHarnessWithPolicy(t, policy)
 	_, echoed := h.get(t, h.upstream.URL+"/defaults")
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Firefox/148") || !strings.Contains(ua, "Linux") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Firefox/"+testutil.FirefoxVersion()) || !strings.Contains(ua, "Linux") {
 		t.Fatalf("defaults not applied: %q", ua)
 	}
 	_, echoed = h.get(t, h.upstream.URL+"/override", "X-Tip-Browser", "Chrome")
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/152") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/"+testutil.ChromeVersion()) {
 		t.Fatalf("request should override default: %q", ua)
 	}
 	resp, _ := h.get(t, h.upstream.URL+"/denied", "X-Tip-Proxy", "http://p:1")
@@ -220,7 +221,7 @@ func TestConcurrentRequestsShareOneClient(t *testing.T) {
 func TestEdgeThroughProxyAndUnavailableOs(t *testing.T) {
 	h := newHarness(t, nil)
 	_, echoed := h.get(t, h.upstream.URL+"/edge", "X-Tip-Browser", "Edge", "X-Tip-Os", "Windows")
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.HasSuffix(ua, "Edg/152.0.0.0") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.HasSuffix(ua, "Edg/"+testutil.ChromeVersion()+".0.0.0") {
 		t.Fatalf("ua %q", ua)
 	}
 	resp, _ := h.get(t, h.upstream.URL+"/edge-ios", "X-Tip-Browser", "Edge", "X-Tip-Os", "IOS")

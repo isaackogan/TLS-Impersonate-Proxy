@@ -76,7 +76,7 @@ func TestUpstreamVariants(t *testing.T) {
 			if resp.StatusCode != 200 || echoed["proto"] != tc.wantProto {
 				t.Fatalf("status %d proto %v error %q", resp.StatusCode, echoed["proto"], resp.Header.Get("X-Tip-Error"))
 			}
-			if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/152") {
+			if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/"+testutil.ChromeVersion()) {
 				t.Fatalf("ua %q", ua)
 			}
 		})
@@ -185,7 +185,7 @@ func TestKeepAcceptEncodingDrivesNegotiation(t *testing.T) {
 func TestMatchWithExplicitOs(t *testing.T) {
 	h := newHarness(t, nil)
 	_, echoed := h.get(t, h.upstream.URL+"/matchos", "X-Tip-Match", "true", "X-Tip-Os", "Windows", "User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0")
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Firefox/148") || !strings.Contains(ua, "Windows") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Firefox/"+testutil.FirefoxVersion()) || !strings.Contains(ua, "Windows") {
 		t.Fatalf("ua %q", ua)
 	}
 }

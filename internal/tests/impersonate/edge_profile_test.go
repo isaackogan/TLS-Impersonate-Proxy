@@ -35,7 +35,8 @@ func TestFamiliesAndOses(t *testing.T) {
 
 func TestEdgeProfileIsChromeWithEdgeIdentity(t *testing.T) {
 	up := testutil.NewUpstream(t)
-	suffix := map[string]string{"windows": " Edg/152.0.0.0", "macos": " Edg/152.0.0.0", "linux": " Edg/152.0.0.0", "android": " EdgA/152.0.0.0"}
+	version := testutil.ChromeVersion()
+	suffix := map[string]string{"windows": " Edg/" + version + ".0.0.0", "macos": " Edg/" + version + ".0.0.0", "linux": " Edg/" + version + ".0.0.0", "android": " EdgA/" + version + ".0.0.0"}
 	for os, want := range suffix {
 		t.Run(os, func(t *testing.T) {
 			c, err := impersonate.Build(spec(t, "X-Tip-Browser", "Edge", "X-Tip-Os", os), impersonate.Options{})
@@ -48,11 +49,11 @@ func TestEdgeProfileIsChromeWithEdgeIdentity(t *testing.T) {
 			do(t, c, req.WithContext(impersonate.WithCapture(context.Background(), capture)))
 			seen := up.Last(t)
 			ua := seen.Header.Get("User-Agent")
-			if !strings.HasSuffix(ua, want) || !strings.Contains(ua, "Chrome/152.0.0.0") {
+			if !strings.HasSuffix(ua, want) || !strings.Contains(ua, "Chrome/"+version+".0.0.0") {
 				t.Fatalf("ua %q", ua)
 			}
 			brands := seen.Header.Get("Sec-Ch-Ua")
-			if !strings.Contains(brands, `"Microsoft Edge";v="152"`) || strings.Contains(brands, "Google Chrome") || !strings.Contains(brands, `"Chromium";v="152"`) {
+			if !strings.Contains(brands, `"Microsoft Edge";v="`+version+`"`) || strings.Contains(brands, "Google Chrome") || !strings.Contains(brands, `"Chromium";v="`+version+`"`) {
 				t.Fatalf("sec-ch-ua %q", brands)
 			}
 			if !strings.HasPrefix(capture.Headers[0], "sec-ch-ua:") {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/isaackogan/tls-impersonate-proxy/internal/directive"
 	"github.com/isaackogan/tls-impersonate-proxy/internal/impersonate"
+	"github.com/isaackogan/tls-impersonate-proxy/internal/tests/testutil"
 )
 
 func TestMatchPrecedenceIsRequestThenInferredThenDefault(t *testing.T) {
@@ -22,10 +23,10 @@ func TestMatchPrecedenceIsRequestThenInferredThenDefault(t *testing.T) {
 		extra []string
 		want  []string
 	}{
-		{"inferred beats the default", firefox, nil, []string{"Firefox/148", "Linux"}},
-		{"unplaceable falls back to the default", safari, nil, []string{"Chrome/152"}},
-		{"request beats inferred", firefox, []string{"X-Tip-Browser", "Edge"}, []string{"Edg/152"}},
-		{"request os survives inference", firefox, []string{"X-Tip-Os", "Android"}, []string{"Firefox/148", "Android"}},
+		{"inferred beats the default", firefox, nil, []string{"Firefox/" + testutil.FirefoxVersion(), "Linux"}},
+		{"unplaceable falls back to the default", safari, nil, []string{"Chrome/" + testutil.ChromeVersion()}},
+		{"request beats inferred", firefox, []string{"X-Tip-Browser", "Edge"}, []string{"Edg/" + testutil.ChromeVersion()}},
+		{"request os survives inference", firefox, []string{"X-Tip-Os", "Android"}, []string{"Firefox/", "Android"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

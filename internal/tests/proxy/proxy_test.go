@@ -161,7 +161,7 @@ func TestMITMImpersonatesAndStrips(t *testing.T) {
 	if resp.StatusCode != 200 {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/152") || !strings.Contains(ua, "Linux") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Chrome/"+testutil.ChromeVersion()) || !strings.Contains(ua, "Linux") {
 		t.Fatalf("ua %q", ua)
 	}
 	if echoedHeader(echoed, "Accept") != "application/json" {
@@ -191,7 +191,7 @@ func TestPlainModeSchemeUpgrade(t *testing.T) {
 	h := newHarness(t, nil)
 	plain := "http" + strings.TrimPrefix(h.upstream.URL, "https")
 	resp, echoed := h.get(t, plain+"/b", "X-Tip-Scheme", "https", "X-Tip-Browser", "Firefox")
-	if resp.StatusCode != 200 || !strings.Contains(echoedHeader(echoed, "User-Agent"), "Firefox/148") {
+	if resp.StatusCode != 200 || !strings.Contains(echoedHeader(echoed, "User-Agent"), "Firefox/"+testutil.FirefoxVersion()) {
 		t.Fatalf("status %d ua %q", resp.StatusCode, echoedHeader(echoed, "User-Agent"))
 	}
 	if h.obs.tunnelCount() != 0 {
@@ -202,7 +202,7 @@ func TestPlainModeSchemeUpgrade(t *testing.T) {
 func TestMatchInfersFromUserAgent(t *testing.T) {
 	h := newHarness(t, nil)
 	_, echoed := h.get(t, h.upstream.URL+"/m", "X-Tip-Match", "true", "User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0")
-	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Firefox/148") || !strings.Contains(ua, "Linux") {
+	if ua := echoedHeader(echoed, "User-Agent"); !strings.Contains(ua, "Firefox/"+testutil.FirefoxVersion()) || !strings.Contains(ua, "Linux") {
 		t.Fatalf("ua %q", ua)
 	}
 	_, echoed = h.get(t, h.upstream.URL+"/m2", "X-Tip-Match", "true", "User-Agent", "curl/8.4.0")

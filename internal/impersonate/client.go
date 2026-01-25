@@ -11,6 +11,7 @@ import (
 	"time"
 
 	ehttptrace "github.com/enetx/http/httptrace"
+	"github.com/enetx/surf/profiles"
 
 	"github.com/isaackogan/tls-impersonate-proxy/internal/connect"
 )
@@ -35,11 +36,15 @@ func (c *Client) RoundTrip(r *http.Request) (*http.Response, error) {
 	if c.closed.Load() {
 		return nil, ErrClosed
 	}
-	if capture, ok := r.Context().Value(captureKey{}).(*Capture); ok {
-		trace := &ehttptrace.ClientTrace{GotConn: func(ehttptrace.GotConnInfo) { capture.Connected.Store(true) }}
-		r = r.WithContext(ehttptrace.WithClientTrace(r.Context(), trace))
+	ctx := profiles.WithRequestKind(r.Context(), profiles.NavigationRequest)
+	if capture, ok := ctx.Value(captureKey{}).(*Capture); ok {
+		trace := &ehttptrace.ClientTrace{
+			GotConn:          func(ehttptrace.GotConnInfo) { capture.Connected.Store(true) },
+			WroteHeaderField: capture.wrote,
+		}
+		ctx = ehttptrace.WithClientTrace(ctx, trace)
 	}
-	return c.transport.RoundTrip(r)
+	return c.transport.RoundTrip(r.WithContext(ctx))
 }
 
 func (c *Client) Release() {

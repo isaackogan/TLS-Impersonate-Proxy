@@ -29,8 +29,8 @@ func TestEveryBrowserAndOsBuildsAndClaimsItsPlatform(t *testing.T) {
 				if !strings.Contains(ua, token) {
 					t.Fatalf("ua %q lacks %q", ua, token)
 				}
-				if browser == "chrome" && up.Last(t).Header.Get("Sec-Ch-Ua") == "" {
-					t.Fatalf("chrome without client hints: %v", up.Last(t).Header)
+				if hinted := up.Last(t).Header.Get("Sec-Ch-Ua") != ""; hinted != (browser == "chrome" && os != "ios") {
+					t.Fatalf("client hints sent: %v, for %s on %s: %v", hinted, browser, os, up.Last(t).Header)
 				}
 			})
 		}
