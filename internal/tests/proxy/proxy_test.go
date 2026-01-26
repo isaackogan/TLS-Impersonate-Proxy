@@ -94,24 +94,32 @@ type harness struct {
 	logs     *testutil.SyncBuffer
 }
 
+var patient = impersonate.Options{ResponseHeaderTimeout: 5 * time.Second}
+
 func newHarness(t *testing.T, mutate func(*proxy.Options)) *harness {
 	t.Helper()
 	policy, _ := directive.NewPolicy(nil, nil)
-	return build(t, policy, mutate)
+	return build(t, policy, mutate, patient)
 }
 
 func newHarnessWithPolicy(t *testing.T, policy directive.Policy) *harness {
 	t.Helper()
-	return build(t, policy, nil)
+	return build(t, policy, nil, patient)
 }
 
-func build(t *testing.T, policy directive.Policy, mutate func(*proxy.Options)) *harness {
+func newHarnessWithUpstream(t *testing.T, upstream impersonate.Options, mutate func(*proxy.Options)) *harness {
+	t.Helper()
+	policy, _ := directive.NewPolicy(nil, nil)
+	return build(t, policy, mutate, upstream)
+}
+
+func build(t *testing.T, policy directive.Policy, mutate func(*proxy.Options), upstream impersonate.Options) *harness {
 	t.Helper()
 	ca, pool := testutil.TempCA(t)
 	logs := &testutil.SyncBuffer{}
 	log := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	cache := impersonate.NewCache(impersonate.CacheOptions{Max: 8, IdleTtl: time.Hour}, func(s directive.Spec) (*impersonate.Client, error) {
-		return impersonate.Build(s, impersonate.Options{ResponseHeaderTimeout: 5 * time.Second})
+		return impersonate.Build(s, upstream)
 	}, nil)
 	t.Cleanup(cache.Close)
 	opts := proxy.Options{CA: ca, CertCacheSize: 16, Encoding: "negotiate", Timeout: 5 * time.Second, ServeCa: true, ServeProfiles: true}

@@ -67,7 +67,12 @@ func run(path string) error {
 		}
 	}
 	obs := observer{m}
-	build := impersonate.Options{VerifyCertificates: cfg.Upstream.VerifyCertificates, ResponseHeaderTimeout: cfg.Upstream.Timeout}
+	build := impersonate.Options{
+		VerifyCertificates:    cfg.Upstream.VerifyCertificates,
+		ResponseHeaderTimeout: cfg.Upstream.Timeout,
+		ConnectTimeout:        cfg.Upstream.ConnectTimeout,
+		TLSHandshakeTimeout:   cfg.Upstream.TlsHandshakeTimeout,
+	}
 	cache := impersonate.NewCache(impersonate.CacheOptions{Max: cfg.Clients.Max, IdleTtl: cfg.Clients.IdleTtl}, func(s directive.Spec) (*impersonate.Client, error) {
 		return impersonate.Build(s, build)
 	}, obs)

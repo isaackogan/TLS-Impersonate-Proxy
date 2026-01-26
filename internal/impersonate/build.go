@@ -126,7 +126,7 @@ func Build(s directive.Spec, o Options) (*Client, error) {
 		b = b.ForceHTTP3()
 	}
 	b = b.DisableCompression().
-		With(func(c *surf.Client) error { return headerTimeout(c, o.ResponseHeaderTimeout) }, 1).
+		With(func(c *surf.Client) error { return timeouts(c, o) }, 1).
 		With(finalize, math.MaxInt)
 	built := b.Build()
 	if built.IsErr() {
@@ -243,9 +243,18 @@ func dnsOverTls(d *surf.DNSOverTLS, value string) *surf.Builder {
 	return d.AddProvider(g.String(name), servers...)
 }
 
-func headerTimeout(c *surf.Client, d time.Duration) error {
-	if t, ok := c.GetTransport().(*ehttp.Transport); ok && d > 0 {
-		t.ResponseHeaderTimeout = d
+// timeouts sets the two timers surf's transport owns. Its handshake timer runs from the dial to the end of the
+// TLS handshake, so it gets both cutoffs together; the hop's own share is held by the connect dialer.
+func timeouts(c *surf.Client, o Options) error {
+	t, ok := c.GetTransport().(*ehttp.Transport)
+	if !ok {
+		return nil
+	}
+	if o.ResponseHeaderTimeout > 0 {
+		t.ResponseHeaderTimeout = o.ResponseHeaderTimeout
+	}
+	if setup := o.ConnectTimeout + o.TLSHandshakeTimeout; setup > 0 {
+		t.TLSHandshakeTimeout = setup
 	}
 	return nil
 }
