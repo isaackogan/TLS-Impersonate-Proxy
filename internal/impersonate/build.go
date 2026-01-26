@@ -21,6 +21,8 @@ import (
 type Options struct {
 	VerifyCertificates    bool
 	ResponseHeaderTimeout time.Duration
+	ConnectTimeout        time.Duration
+	TLSHandshakeTimeout   time.Duration
 }
 
 var jaPresets = map[string]func(*surf.JA) *surf.Builder{
@@ -156,7 +158,10 @@ func hopDialer(s directive.Spec, o Options) (func(*surf.Client) error, error) {
 		if !ok {
 			return errors.New("proxy needs an HTTP/1.1 or HTTP/2 transport")
 		}
-		d, err := connect.New(u, c.GetDialer(), &tls.Config{InsecureSkipVerify: !o.VerifyCertificates})
+		d, err := connect.New(u, c.GetDialer(), &tls.Config{InsecureSkipVerify: !o.VerifyCertificates}, connect.Options{
+			ConnectTimeout:   o.ConnectTimeout,
+			FirstByteTimeout: o.TLSHandshakeTimeout,
+		})
 		if err != nil {
 			return err
 		}

@@ -70,6 +70,8 @@ type Memo struct {
 	mu      sync.Mutex
 	phase   Phase
 	verdict *Verdict
+	dialed  time.Duration
+	timed   bool
 }
 
 func WithMemo(ctx context.Context) (context.Context, *Memo) {
@@ -96,6 +98,25 @@ func (m *Memo) Verdict() *Verdict {
 	return m.verdict
 }
 
+// Dialed is how long the hop took to settle the last dial, whatever its outcome, and whether a dial ran at all.
+func (m *Memo) Dialed() (time.Duration, bool) {
+	if m == nil {
+		return 0, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.dialed, m.timed
+}
+
+func (m *Memo) took(d time.Duration) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dialed, m.timed = d, true
+}
+
 func (m *Memo) set(phase Phase, verdict *Verdict) {
 	if m == nil {
 		return
@@ -108,16 +129,24 @@ func (m *Memo) set(phase Phase, verdict *Verdict) {
 	}
 }
 
+// Options bound the hop, never the request: ConnectTimeout is from starting to dial the hop to its answer to the
+// CONNECT, FirstByteTimeout from the tunnel being up to the target's first byte. Zero leaves either unbounded.
+type Options struct {
+	ConnectTimeout   time.Duration
+	FirstByteTimeout time.Duration
+}
+
 type Dialer struct {
 	host string
 	auth string
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	tls  *tls.Config
+	opts Options
 }
 
 // New builds a dialer for an http or https proxy. base reaches the hop, so its resolver and local address apply
 // there; the target name travels to the hop as written and is resolved by it.
-func New(proxy *url.URL, base *net.Dialer, tlsConfig *tls.Config) (*Dialer, error) {
+func New(proxy *url.URL, base *net.Dialer, tlsConfig *tls.Config, o Options) (*Dialer, error) {
 	if proxy.Scheme != "http" && proxy.Scheme != "https" {
 		return nil, fmt.Errorf("connect: %q is not an http or https proxy", proxy.Scheme)
 	}
@@ -131,7 +160,7 @@ func New(proxy *url.URL, base *net.Dialer, tlsConfig *tls.Config) (*Dialer, erro
 	if port == "" {
 		port = map[string]string{"http": "80", "https": "443"}[proxy.Scheme]
 	}
-	d := &Dialer{host: net.JoinHostPort(proxy.Hostname(), port), dial: base.DialContext}
+	d := &Dialer{host: net.JoinHostPort(proxy.Hostname(), port), dial: base.DialContext, opts: o}
 	if u := proxy.User; u != nil {
 		password, _ := u.Password()
 		d.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte(u.Username()+":"+password))
@@ -155,6 +184,21 @@ func (d *Dialer) DialContext(ctx context.Context, network, addr string) (net.Con
 	if v := memo.Verdict(); v != nil {
 		return nil, &Error{Phase: PhaseConnect, Verdict: v}
 	}
+	started := time.Now()
+	defer func() { memo.took(time.Since(started)) }()
+	if d.opts.ConnectTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, d.opts.ConnectTimeout)
+		defer cancel()
+	}
+	conn, err := d.tunnel(ctx, memo, network, addr)
+	if err != nil || d.opts.FirstByteTimeout <= 0 {
+		return conn, err
+	}
+	return &awaited{Conn: conn, deadline: time.Now().Add(d.opts.FirstByteTimeout)}, nil
+}
+
+func (d *Dialer) tunnel(ctx context.Context, memo *Memo, network, addr string) (net.Conn, error) {
 	memo.set(PhaseDial, nil)
 	conn, err := d.dial(ctx, network, d.host)
 	if err != nil {

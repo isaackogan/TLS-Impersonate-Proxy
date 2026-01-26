@@ -45,7 +45,7 @@ func dialer(t *testing.T, proxy string) *connect.Dialer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := connect.New(u, &net.Dialer{}, &tls.Config{InsecureSkipVerify: true})
+	d, err := connect.New(u, &net.Dialer{}, &tls.Config{InsecureSkipVerify: true}, connect.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestTLSHop(t *testing.T) {
 func TestOnlyHttpProxies(t *testing.T) {
 	for _, raw := range []string{"socks5://127.0.0.1:1080", "http://:8080", "ftp://x:1"} {
 		u, _ := url.Parse(raw)
-		if _, err := connect.New(u, nil, nil); err == nil {
+		if _, err := connect.New(u, nil, nil, connect.Options{}); err == nil {
 			t.Fatalf("%s must be refused", raw)
 		}
 	}
