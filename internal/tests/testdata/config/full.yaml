@@ -14,6 +14,9 @@ tls:
 upstream:
   verify_certificates: true
   timeout: 45s
+  connect_timeout: 1s
+  tls_handshake_timeout: 2s
+  connect_retries: 0
 directives:
   defaults:
     Browser: Chrome

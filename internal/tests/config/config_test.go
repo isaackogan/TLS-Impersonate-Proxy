@@ -31,6 +31,9 @@ func TestEmptyFileYieldsDefaults(t *testing.T) {
 		{"server.serve_profiles", cfg.Server.ServeProfiles, true},
 		{"tls.cert_cache_size", cfg.Tls.CertCacheSize, 4096},
 		{"upstream.timeout", cfg.Upstream.Timeout, 30 * time.Second},
+		{"upstream.connect_timeout", cfg.Upstream.ConnectTimeout, 3 * time.Second},
+		{"upstream.tls_handshake_timeout", cfg.Upstream.TlsHandshakeTimeout, 3 * time.Second},
+		{"upstream.connect_retries", cfg.Upstream.ConnectRetries, 1},
 		{"clients.max", cfg.Clients.Max, 4096},
 		{"directives.require_proxy", cfg.Directives.RequireProxy, false},
 		{"clients.idle_ttl", cfg.Clients.IdleTtl, 10 * time.Minute},
@@ -68,6 +71,9 @@ func TestFullFile(t *testing.T) {
 	}
 	if !cfg.Tls.ClientHttp2 || cfg.Tls.CertCacheSize != 10 {
 		t.Fatalf("tls %+v", cfg.Tls)
+	}
+	if cfg.Upstream.ConnectTimeout != time.Second || cfg.Upstream.TlsHandshakeTimeout != 2*time.Second || cfg.Upstream.ConnectRetries != 0 {
+		t.Fatalf("upstream %+v", cfg.Upstream)
 	}
 	if cfg.Directives.Defaults["Browser"] != "Chrome" || cfg.Directives.Defaults["X-Tip-Os"] != "Random" || cfg.Directives.Deny[1] != "InterfaceAddr" || cfg.Directives.ProxyHosts[0] != "egress.internal:3128" || !cfg.Directives.RequireProxy {
 		t.Fatalf("directives %+v", cfg.Directives)
@@ -126,6 +132,22 @@ func TestPermissive(t *testing.T) {
 	}
 	if p, _ := config.Permissive(closed); p {
 		t.Error("0600 should not be permissive")
+	}
+}
+
+func TestConnectKeysAreBounded(t *testing.T) {
+	cases := []struct{ yaml, key string }{
+		{"upstream:\n  connect_retries: 4\n", "upstream.connect_retries"},
+		{"upstream:\n  connect_retries: -1\n", "upstream.connect_retries"},
+		{"upstream:\n  connect_timeout: 0s\n", "upstream.connect_timeout"},
+		{"upstream:\n  tls_handshake_timeout: 0s\n", "upstream.tls_handshake_timeout"},
+	}
+	for _, c := range cases {
+		path := filepath.Join(t.TempDir(), "tip.yaml")
+		os.WriteFile(path, []byte(c.yaml), 0o600)
+		if _, err := config.Load(path); err == nil || !strings.Contains(err.Error(), c.key) {
+			t.Errorf("%q: got %v, want an error naming %s", c.yaml, err, c.key)
+		}
 	}
 }
 

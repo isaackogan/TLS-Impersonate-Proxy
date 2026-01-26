@@ -33,8 +33,11 @@ type Tls struct {
 }
 
 type Upstream struct {
-	VerifyCertificates bool          `zog:"verify_certificates"`
-	Timeout            time.Duration `zog:"timeout"`
+	VerifyCertificates  bool          `zog:"verify_certificates"`
+	Timeout             time.Duration `zog:"timeout"`
+	ConnectTimeout      time.Duration `zog:"connect_timeout"`
+	TlsHandshakeTimeout time.Duration `zog:"tls_handshake_timeout"`
+	ConnectRetries      int           `zog:"connect_retries"`
 }
 
 type Directives struct {

@@ -57,8 +57,11 @@ var schema = z.Struct(z.Shape{
 		"clientHttp2":   flag(false),
 	}),
 	"upstream": z.Struct(z.Shape{
-		"verifyCertificates": flag(false),
-		"timeout":            duration().Default(30 * time.Second).GT(0),
+		"verifyCertificates":  flag(false),
+		"timeout":             duration().Default(30 * time.Second).GT(0),
+		"connectTimeout":      duration().Default(3 * time.Second).GT(0),
+		"tlsHandshakeTimeout": duration().Default(3 * time.Second).GT(0),
+		"connectRetries":      z.Int().Default(1).GTE(0).LTE(3),
 	}),
 	"directives": z.Struct(z.Shape{
 		"defaults":     stringMap(),
