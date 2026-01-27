@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -55,6 +56,9 @@ func (rt *roundTripper) RoundTrip(req *http.Request, _ *goproxy.ProxyCtx) (*http
 	if timer != nil {
 		timer.Stop()
 	}
+	if st.attempts > 1 {
+		s.obs.ConnectRetried(err == nil)
+	}
 	if err != nil {
 		cancel()
 		discard()
@@ -63,10 +67,15 @@ func (rt *roundTripper) RoundTrip(req *http.Request, _ *goproxy.ProxyCtx) (*http
 		s.obs.UpstreamError(st.host, d.kind)
 		s.log.Warn("upstream failed", append(d.attrs(st), "attempt", st.attempts, "retrying", false)...)
 		resp = upstreamFailure(req, d, err)
+		nameAttempts(resp.Header, st)
 		s.finish(st, resp.StatusCode, 0)
 		return resp, nil
 	}
+	st.proto = protocol(resp)
+	st.connect, st.dialed = memo.Dialed()
 	directive.Strip(resp.Header)
+	resp.Header.Set("X-Tip-Protocol", st.proto)
+	nameAttempts(resp.Header, st)
 	s.logOutbound(st)
 	var out atomic.Int64
 	resp.Body = countReads(resp.Body, &out)
@@ -89,7 +98,38 @@ func (rt *roundTripper) attempt(ctx context.Context, req *http.Request) (*http.R
 	st.capture = &impersonate.Capture{}
 	ctx, memo := connect.WithMemo(impersonate.WithCapture(ctx, st.capture))
 	resp, err := rt.client.RoundTrip(req.WithContext(ctx))
+	if took, ok := memo.Dialed(); ok {
+		rt.server.obs.ProxyConnected(dialResult(memo, err), took)
+	}
 	return resp, memo, err
+}
+
+func dialResult(memo *connect.Memo, err error) string {
+	switch {
+	case memo.Verdict() != nil:
+		return "refused"
+	case memo.Phase() == "":
+		return "answered"
+	case impersonate.Classify(err) == "timeout":
+		return "timeout"
+	}
+	return "failed"
+}
+
+func protocol(resp *http.Response) string {
+	switch resp.ProtoMajor {
+	case 2:
+		return "h2"
+	case 3:
+		return "h3"
+	}
+	return strings.ToLower(resp.Proto)
+}
+
+func nameAttempts(h http.Header, st *state) {
+	if st.attempts > 1 {
+		h.Set("X-Tip-Attempts", strconv.Itoa(st.attempts))
+	}
 }
 
 // retryable is true only while nothing can have reached the origin: no connection to it was obtained. A failure a
@@ -143,16 +183,27 @@ func (s *Server) finish(st *state, status int, bytesOut int64) {
 		Duration: time.Since(st.started),
 		BytesIn:  st.bytesIn.Load(),
 		BytesOut: bytesOut,
+		Proto:    st.proto,
+		Attempts: st.attempts,
+	}
+	if st.dialed {
+		ev.ConnectTime = st.connect
 	}
 	s.obs.RequestFinished(ev)
 	os := ""
 	if len(st.directive.Os) > 0 {
 		os = st.directive.Os[0]
 	}
-	s.log.Info("request",
+	attrs := []any{
 		"method", ev.Method, "scheme", st.scheme, "host", ev.Host, "path", ev.Path, "status", status,
 		"duration_ms", ev.Duration.Milliseconds(), "bytes_in", ev.BytesIn, "bytes_out", bytesOut,
-		"browser", ev.Browser, "os", os, "route", route, "client_key", shortKey(st.spec.Key()))
+		"browser", ev.Browser, "os", os, "route", route, "client_key", shortKey(st.spec.Key()),
+		"proto", ev.Proto, "attempts", ev.Attempts,
+	}
+	if st.dialed {
+		attrs = append(attrs, "connect_ms", ev.ConnectTime.Milliseconds())
+	}
+	s.log.Info("request", attrs...)
 }
 
 type diagnosis struct {

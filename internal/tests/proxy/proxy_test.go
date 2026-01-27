@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,9 @@ type recording struct {
 	events   []proxy.RequestEvent
 	failures []string
 	upstream []string
+	dials    []string
+	dialed   []time.Duration
+	retries  []bool
 	tunnels  int
 }
 
@@ -40,6 +44,25 @@ func (r *recording) UpstreamError(_, kind string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.upstream = append(r.upstream, kind)
+}
+
+func (r *recording) ProxyConnected(result string, took time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.dials = append(r.dials, result)
+	r.dialed = append(r.dialed, took)
+}
+
+func (r *recording) ConnectRetried(recovered bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.retries = append(r.retries, recovered)
+}
+
+func (r *recording) connects() ([]string, []time.Duration, []bool, []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.dials), slices.Clone(r.dialed), slices.Clone(r.retries), slices.Clone(r.upstream)
 }
 
 func (r *recording) lastUpstreamError() string {

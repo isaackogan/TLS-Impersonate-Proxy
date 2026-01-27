@@ -81,6 +81,8 @@ func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/xtip":
 		w.Header().Set("X-Tip-Error", "from-origin")
 		w.Header().Set("X-Tip-Proxy-Status", "999")
+		w.Header().Set("X-Tip-Protocol", "spoofed")
+		w.Header().Set("X-Tip-Attempts", "9")
 		w.Header().Set("X-Origin", "kept")
 		w.Header().Set("Proxy-Status", "cdn")
 	case r.URL.Path == "/redirect":

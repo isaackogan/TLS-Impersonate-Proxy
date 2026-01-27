@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"github.com/isaackogan/tls-impersonate-proxy/internal/directive"
 	"github.com/isaackogan/tls-impersonate-proxy/internal/impersonate"
 	"github.com/isaackogan/tls-impersonate-proxy/internal/metrics"
@@ -17,7 +19,19 @@ func (o observer) RequestStarted() {
 
 func (o observer) RequestFinished(e proxy.RequestEvent) {
 	if o.m != nil {
-		o.m.RequestFinished(metrics.Request{Host: e.Host, Method: e.Method, Path: e.Path, Browser: e.Browser, Status: e.Status, Duration: e.Duration, BytesIn: e.BytesIn, BytesOut: e.BytesOut})
+		o.m.RequestFinished(metrics.Request{Host: e.Host, Method: e.Method, Path: e.Path, Browser: e.Browser, Status: e.Status, Duration: e.Duration, BytesIn: e.BytesIn, BytesOut: e.BytesOut, Proto: e.Proto})
+	}
+}
+
+func (o observer) ProxyConnected(result string, took time.Duration) {
+	if o.m != nil {
+		o.m.ProxyConnected(result, took)
+	}
+}
+
+func (o observer) ConnectRetried(recovered bool) {
+	if o.m != nil {
+		o.m.ConnectRetried(recovered)
 	}
 }
 

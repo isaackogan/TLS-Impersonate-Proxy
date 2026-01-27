@@ -45,6 +45,9 @@ type state struct {
 	original  http.Header
 	capture   *impersonate.Capture
 	attempts  int
+	proto     string
+	connect   time.Duration
+	dialed    bool
 	bytesIn   atomic.Int64
 	method    string
 	host      string
