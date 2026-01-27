@@ -46,7 +46,7 @@ Every name is a surf identifier and matching is case-insensitive: `X-TIP-HTTP2SE
 | `X-Tip-Os` | `Windows`, `MacOS`, `Linux`, `Android`, `IOS`, `Random`, or a list such as `IOS,Android` | the OS the profile claims; a list is chosen from once per connection, among the OSes the browser supports |
 | `X-Tip-Profile` | an `id` from `GET /profiles` | one exact identity: the browser, OS, User-Agent and client hints the catalogue lists for it; replaces `Browser`, `Os` and `Match` |
 | `X-Tip-Match` | `true` | infer `Browser` and `Os` from your User-Agent when you name no browser yourself; a User-Agent TIP cannot place, such as Safari or curl, gets the configured default browser, or no impersonation without one |
-| `X-Tip-Ja` | a surf JA preset such as `Chrome120PQ`, `Firefox148`, `Safari`, `Randomized` | the TLS ClientHello alone |
+| `X-Tip-Ja` | a surf JA preset such as `Chrome158`, `Firefox160`, `Safari`, `Randomized` | the TLS ClientHello alone |
 | `X-Tip-Http2Settings` | `HeaderTableSize=65536; EnablePush=0; …` | HTTP/2 SETTINGS and flow control |
 | `X-Tip-Http3Settings` | `QpackMaxTableCapacity=65536; Grease=true; …` | HTTP/3 SETTINGS, in the order written |
 | `X-Tip-ForceHttp` | `1`, `2`, `3` | the protocol to use upstream |
@@ -84,7 +84,7 @@ When `X-Tip-Browser` applies, the profile owns User-Agent, Accept, Accept-Encodi
 
 </details>
 
-Every `X-Tip-*` header is removed before the request leaves TIP. Redirects, cookies and retries stay your library's job; TIP returns the destination's `3xx` and `Set-Cookie` as they are.
+Every `X-Tip-*` header is removed before the request leaves TIP. Redirects and cookies stay your library's job; TIP returns the destination's `3xx` and `Set-Cookie` as they are. So do retries, with one exception: a connection that never came up is tried once more, the same way, because nothing has been sent yet. Everything after a request was sent is yours.
 
 When the destination compresses with an encoding you did not offer, TIP decodes the body and the response arrives without `Content-Length` or `Content-Encoding`; `X-Tip-Keep: Accept-Encoding` gets you the origin's bytes and length as sent.
 
@@ -135,6 +135,16 @@ auth:
 
 One YAML file, every key optional, unknown keys rejected at startup. [tip.example.yaml](docs/tip.example.yaml) lists every key with its default and is the reference. `directives.proxy_hosts` restricts `X-Tip-Proxy` to listed hosts, and `directives.require_proxy` turns a request that would leave without an upstream proxy into a `418`, so nothing goes direct by accident.
 
+Three keys under `upstream` decide how long TIP waits for a connection, as distinct from a response:
+
+| Key | Default | Bounds |
+|---|---|---|
+| `connect_timeout` | `3s` | the upstream proxy: from dialing it to its answer to the CONNECT |
+| `tls_handshake_timeout` | `3s` | a tunnel that is up: until the destination's first byte comes through it |
+| `connect_retries` | `1` | how many more times a request is tried when no connection came up; `0` turns it off, `3` is the most |
+
+Neither timeout touches a request once it has a connection: the wait for response headers is still `upstream.timeout` and `X-Tip-Timeout`. Without an upstream proxy the two are added together and bound the dial and TLS handshake as one.
+
 ## Observability
 
 `/healthz` answers as long as the process runs; `/readyz` turns `503` the moment TIP starts draining, on both ports.
@@ -151,6 +161,9 @@ One YAML file, every key optional, unknown keys rejected at startup. [tip.exampl
 | `tip_validation_errors_total` | `directive` |
 | `tip_clients_active`, `tip_client_builds_total`, `tip_client_evictions_total`, `tip_client_cache_hits_total`, `tip_client_cache_misses_total` | `browser`, `os` on builds |
 | `tip_tunnels_total` | |
+| `tip_proxy_connect_duration_seconds` | `result`: `answered`, `refused`, `timeout`, `failed` |
+| `tip_connect_retries_total` | `outcome`: `recovered`, `failed` |
+| `tip_responses_total` | `proto`: `h2`, `http/1.1`, `h3` |
 
 `metrics.routes` names URL patterns such as `/room/:room_id/*` so `route` becomes a bounded label, and `capture: [room_id]` adds the parameter as a label of its own.
 
@@ -169,6 +182,8 @@ One YAML file, every key optional, unknown keys rejected at startup. [tip.exampl
 | `method`, `scheme`, `host`, `path`, `status` | the request as the client sent it and the status it received |
 | `duration_ms`, `bytes_in`, `bytes_out` | from request parsed to body closed, and the bytes each way |
 | `browser`, `os`, `route`, `client_key` | the resolved fingerprint, the matched route, and a hash of the cache key |
+| `proto`, `attempts` | the protocol the destination was spoken to in, and how many times the request was tried |
+| `connect_ms` | how long the upstream proxy took to answer the CONNECT; absent when the connection was already open |
 | `headers` | at `debug`, the outbound header list in transmission order, with `logging.redact` applied |
 
 </details>
@@ -185,7 +200,11 @@ X-Tip-Error: Browser[0]: must be one of Chrome, Firefox, Edge, Random
 X-Tip-Error: Timeout: must be a duration such as 15s or 500ms
 ```
 
-An upstream failure is a `502`, or a `504` when it was a timeout, with one `X-Tip-Error` naming the kind: `dial`, `tls`, `timeout`, `proxy`, `proxy_rejected` or `read`. When the proxy named in `X-Tip-Proxy` refuses the CONNECT, `X-Tip-Proxy-Status` carries its raw status code, `X-Tip-Proxy-Error` the first line of its body, and its own headers are relayed, so a vendor's `407` and its error header reach you as the vendor sent them. A failure before the tunnel is up names its phase, `proxy-dial`, `proxy-tls` or `proxy-connect`; anything after it is the origin's. TIP removes any `X-Tip-*` header an origin sends, so those headers are always TIP's own. Every response TIP generates also carries an RFC 9209 `Proxy-Status` entry named `tip`, with a typed `error`, the `next-hop` it was talking to and, for a refused CONNECT, the hop's code as `received-status`; an origin's own `Proxy-Status` passes through untouched, so the `X-Tip-*` headers are the ones to trust. Credentials never travel in any of this: the userinfo of any URL inside an error message, a hop's body line or a build failure is replaced with `***` before it reaches a header or the log. A missing or wrong credential for TIP itself is a `407`.
+An upstream failure is a `502`, or a `504` when it was a timeout, with one `X-Tip-Error` naming the kind: `dial`, `tls`, `timeout`, `proxy`, `proxy_rejected` or `read`. When the proxy named in `X-Tip-Proxy` refuses the CONNECT, `X-Tip-Proxy-Status` carries its raw status code, `X-Tip-Proxy-Error` the first line of its body, and its own headers are relayed, so a vendor's `407` and its error header reach you as the vendor sent them. A failure before the tunnel is up names its phase, `proxy-dial`, `proxy-tls` or `proxy-connect`; anything after it is the origin's. A proxy that does not answer the CONNECT within `connect_timeout` is a `504` in the `proxy-connect` phase. A failed connection is never answered by speaking a different protocol: HTTP/1.1 is used only when you force it, when the destination picks it, or when the destination asks for it.
+
+Every response from the destination carries `X-Tip-Protocol`: `h2`, `http/1.1` or `h3`. A request that was tried more than once says so in `X-Tip-Attempts`, on the destination's response and on TIP's own error alike; an error after a retry describes the last attempt. A refusal a new tunnel could not change, such as a `407` from the proxy or a certificate that does not verify, is not retried.
+
+TIP removes any `X-Tip-*` header an origin sends, so those headers are always TIP's own. Every response TIP generates also carries an RFC 9209 `Proxy-Status` entry named `tip`, with a typed `error`, the `next-hop` it was talking to and, for a refused CONNECT, the hop's code as `received-status`; an origin's own `Proxy-Status` passes through untouched, so the `X-Tip-*` headers are the ones to trust. Credentials never travel in any of this: the userinfo of any URL inside an error message, a hop's body line or a build failure is replaced with `***` before it reaches a header or the log. A missing or wrong credential for TIP itself is a `407`.
 
 ## License
 
