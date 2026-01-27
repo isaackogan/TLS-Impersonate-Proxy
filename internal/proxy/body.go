@@ -50,9 +50,13 @@ func preserveWriter(original, wrapped io.ReadCloser) io.ReadCloser {
 	return wrapped
 }
 
+// replayable can be handed to the transport again for as long as none of it was read. A transport closes the
+// body of an attempt that failed, so Close only reaches the real body once reading has begun; discard is for
+// whoever ends the round trip.
 type replayable struct {
 	io.ReadCloser
 	consumed atomic.Bool
+	once     sync.Once
 }
 
 func (b *replayable) Read(p []byte) (int, error) {
@@ -61,6 +65,17 @@ func (b *replayable) Read(p []byte) (int, error) {
 		b.consumed.Store(true)
 	}
 	return n, err
+}
+
+func (b *replayable) Close() error {
+	if b.consumed.Load() {
+		b.discard()
+	}
+	return nil
+}
+
+func (b *replayable) discard() {
+	b.once.Do(func() { b.ReadCloser.Close() })
 }
 
 func (b *replayable) replay() (io.ReadCloser, error) {

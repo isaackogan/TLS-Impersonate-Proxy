@@ -21,15 +21,16 @@ import (
 )
 
 type Options struct {
-	CA            tls.Certificate
-	CertCacheSize int
-	ClientHttp2   bool
-	Auth          Auth
-	Encoding      string
-	Timeout       time.Duration
-	ServeCa       bool
-	ServeProfiles bool
-	Redact        func(name, value string) string
+	CA             tls.Certificate
+	CertCacheSize  int
+	ClientHttp2    bool
+	Auth           Auth
+	Encoding       string
+	Timeout        time.Duration
+	ConnectRetries int
+	ServeCa        bool
+	ServeProfiles  bool
+	Redact         func(name, value string) string
 }
 
 type Auth struct {

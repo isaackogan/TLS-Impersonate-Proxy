@@ -37,28 +37,31 @@ func (rt *roundTripper) RoundTrip(req *http.Request, _ *goproxy.ProxyCtx) (*http
 	if timeout > 0 {
 		timer = time.AfterFunc(timeout, cancel)
 	}
-	st.capture = &impersonate.Capture{}
-	ctx = impersonate.WithCapture(ctx, st.capture)
-	ctx, memo := connect.WithMemo(ctx)
 	if st.original != nil {
 		ctx = impersonate.WithKeep(ctx, st.original, st.directive.Keep)
 	}
-	req = req.WithContext(ctx)
+	discard := func() {}
 	if req.Body != nil {
 		body := &replayable{ReadCloser: countReads(req.Body, &st.bytesIn)}
 		req.Body = body
 		req.GetBody = body.replay
+		discard = body.discard
 	}
-	resp, err := rt.client.RoundTrip(req)
+	resp, memo, err := rt.attempt(ctx, req)
+	for err != nil && rt.retryable(ctx, err, memo) && rewind(req) {
+		s.log.Warn("upstream failed", append(diagnose(err, st, memo).attrs(st), "attempt", st.attempts, "retrying", true)...)
+		resp, memo, err = rt.attempt(ctx, req)
+	}
 	if timer != nil {
 		timer.Stop()
 	}
 	if err != nil {
 		cancel()
+		discard()
 		rt.client.Release()
 		d := diagnose(err, st, memo)
 		s.obs.UpstreamError(st.host, d.kind)
-		s.log.Warn("upstream failed", d.attrs(st)...)
+		s.log.Warn("upstream failed", append(d.attrs(st), "attempt", st.attempts, "retrying", false)...)
 		resp = upstreamFailure(req, d, err)
 		s.finish(st, resp.StatusCode, 0)
 		return resp, nil
@@ -73,10 +76,46 @@ func (rt *roundTripper) RoundTrip(req *http.Request, _ *goproxy.ProxyCtx) (*http
 	status := resp.StatusCode
 	resp.Body = onClose(resp.Body, func() {
 		cancel()
+		discard()
 		rt.client.Release()
 		s.finish(st, status, out.Load())
 	})
 	return resp, nil
+}
+
+func (rt *roundTripper) attempt(ctx context.Context, req *http.Request) (*http.Response, *connect.Memo, error) {
+	st := rt.state
+	st.attempts++
+	st.capture = &impersonate.Capture{}
+	ctx, memo := connect.WithMemo(impersonate.WithCapture(ctx, st.capture))
+	resp, err := rt.client.RoundTrip(req.WithContext(ctx))
+	return resp, memo, err
+}
+
+// retryable is true only while nothing can have reached the origin: no connection to it was obtained. A failure a
+// new tunnel cannot change is left alone: the hop refusing the request itself, or a certificate that does not verify.
+func (rt *roundTripper) retryable(ctx context.Context, err error, memo *connect.Memo) bool {
+	s, st := rt.server, rt.state
+	if st.attempts > s.opts.ConnectRetries || st.capture.Connected.Load() || ctx.Err() != nil {
+		return false
+	}
+	d := diagnose(err, st, memo)
+	if d.verdict != nil && d.verdict.Status/100 == 4 {
+		return false
+	}
+	return errorType(d, err) != "tls_certificate_error"
+}
+
+func rewind(req *http.Request) bool {
+	if req.Body == nil {
+		return true
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return false
+	}
+	req.Body = body
+	return true
 }
 
 func (s *Server) logOutbound(st *state) {

@@ -44,6 +44,7 @@ type state struct {
 	accept    []string
 	original  http.Header
 	capture   *impersonate.Capture
+	attempts  int
 	bytesIn   atomic.Int64
 	method    string
 	host      string

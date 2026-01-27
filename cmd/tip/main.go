@@ -78,15 +78,16 @@ func run(path string) error {
 	}, obs)
 	defer cache.Close()
 	srv, err := proxy.New(proxy.Options{
-		CA:            ca,
-		CertCacheSize: cfg.Tls.CertCacheSize,
-		ClientHttp2:   cfg.Tls.ClientHttp2,
-		Auth:          proxy.Auth{Realm: cfg.Auth.Realm, Users: cfg.Auth.Users},
-		Encoding:      cfg.Encoding.Mode,
-		Timeout:       cfg.Upstream.Timeout,
-		ServeCa:       cfg.Server.ServeCa,
-		ServeProfiles: cfg.Server.ServeProfiles,
-		Redact:        logging.NewRedactor(cfg.Logging.Redact).Value,
+		CA:             ca,
+		CertCacheSize:  cfg.Tls.CertCacheSize,
+		ClientHttp2:    cfg.Tls.ClientHttp2,
+		Auth:           proxy.Auth{Realm: cfg.Auth.Realm, Users: cfg.Auth.Users},
+		Encoding:       cfg.Encoding.Mode,
+		Timeout:        cfg.Upstream.Timeout,
+		ConnectRetries: cfg.Upstream.ConnectRetries,
+		ServeCa:        cfg.Server.ServeCa,
+		ServeProfiles:  cfg.Server.ServeProfiles,
+		Redact:         logging.NewRedactor(cfg.Logging.Redact).Value,
 	}, policy, clientSource{cache}, obs, log)
 	if err != nil {
 		return err
