@@ -97,6 +97,8 @@ var schema = z.Struct(z.Shape{
 			"validationErrors": flag(true),
 			"clients":          flag(true),
 			"tunnels":          flag(true),
+			"connect":          flag(true),
+			"protocols":        flag(true),
 		}),
 		"routes": z.Slice(z.Struct(z.Shape{
 			"name":    z.String().Required().Match(routeName, z.Message("must match ^[a-z][a-z0-9_]*$")),

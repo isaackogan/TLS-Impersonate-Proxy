@@ -23,6 +23,8 @@ type Collectors struct {
 	ValidationErrors bool
 	Clients          bool
 	Tunnels          bool
+	Connect          bool
+	Protocols        bool
 }
 
 type Request struct {
@@ -34,7 +36,10 @@ type Request struct {
 	Duration time.Duration
 	BytesIn  int64
 	BytesOut int64
+	Proto    string
 }
+
+var connectBuckets = []float64{0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 10}
 
 type Metrics struct {
 	registry         *prometheus.Registry
@@ -52,6 +57,9 @@ type Metrics struct {
 	cacheHits        prometheus.Counter
 	cacheMisses      prometheus.Counter
 	tunnels          prometheus.Counter
+	connect          *prometheus.HistogramVec
+	retries          *prometheus.CounterVec
+	protocols        *prometheus.CounterVec
 }
 
 func New(o Options) (*Metrics, error) {
@@ -87,6 +95,13 @@ func New(o Options) (*Metrics, error) {
 	}
 	if c.Tunnels {
 		m.tunnels = f.NewCounter(prometheus.CounterOpts{Name: "tip_tunnels_total", Help: "CONNECT tunnels opened."})
+	}
+	if c.Connect {
+		m.connect = f.NewHistogramVec(prometheus.HistogramOpts{Name: "tip_proxy_connect_duration_seconds", Help: "Time the upstream proxy took to settle a CONNECT.", Buckets: connectBuckets}, []string{"result"})
+		m.retries = f.NewCounterVec(prometheus.CounterOpts{Name: "tip_connect_retries_total", Help: "Requests tried again after no connection came up."}, []string{"outcome"})
+	}
+	if c.Protocols {
+		m.protocols = f.NewCounterVec(prometheus.CounterOpts{Name: "tip_responses_total", Help: "Origin responses by the protocol spoken."}, []string{"proto"})
 	}
 	return m, nil
 }
@@ -127,6 +142,26 @@ func (m *Metrics) RequestFinished(r Request) {
 		m.bandwidth.WithLabelValues(values(r.Host, route, "in")...).Add(float64(r.BytesIn))
 		m.bandwidth.WithLabelValues(values(r.Host, route, "out")...).Add(float64(r.BytesOut))
 	}
+	if m.protocols != nil && r.Proto != "" {
+		m.protocols.WithLabelValues(r.Proto).Inc()
+	}
+}
+
+func (m *Metrics) ProxyConnected(result string, took time.Duration) {
+	if m.connect != nil {
+		m.connect.WithLabelValues(result).Observe(took.Seconds())
+	}
+}
+
+func (m *Metrics) ConnectRetried(recovered bool) {
+	if m.retries == nil {
+		return
+	}
+	outcome := "failed"
+	if recovered {
+		outcome = "recovered"
+	}
+	m.retries.WithLabelValues(outcome).Inc()
 }
 
 func (m *Metrics) ValidationFailed(directive string) {

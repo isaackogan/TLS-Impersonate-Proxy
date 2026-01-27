@@ -42,6 +42,8 @@ func TestEmptyFileYieldsDefaults(t *testing.T) {
 		{"logging.level", cfg.Logging.Level, "info"},
 		{"metrics.enabled", cfg.Metrics.Enabled, true},
 		{"metrics.collectors.requests", cfg.Metrics.Collectors.Requests, true},
+		{"metrics.collectors.connect", cfg.Metrics.Collectors.Connect, true},
+		{"metrics.collectors.protocols", cfg.Metrics.Collectors.Protocols, true},
 		{"logging.redact", strings.Join(cfg.Logging.Redact, ","), "Authorization,Proxy-Authorization,Cookie,Set-Cookie"},
 	}
 	for _, c := range checks {
@@ -81,7 +83,7 @@ func TestFullFile(t *testing.T) {
 	if len(cfg.Auth.Users) != 1 || cfg.Auth.Users["alice"] != "secret" {
 		t.Fatalf("auth %+v", cfg.Auth)
 	}
-	if cfg.Metrics.Collectors.Latency || !cfg.Metrics.Collectors.Tunnels {
+	if cfg.Metrics.Collectors.Latency || !cfg.Metrics.Collectors.Tunnels || cfg.Metrics.Collectors.Connect || !cfg.Metrics.Collectors.Protocols {
 		t.Fatalf("collectors %+v", cfg.Metrics.Collectors)
 	}
 	if len(cfg.Metrics.Routes) != 1 || cfg.Metrics.Routes[0].Capture[0] != "room_id" {

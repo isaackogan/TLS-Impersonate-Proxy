@@ -61,6 +61,50 @@ func TestCollectorsAndLabels(t *testing.T) {
 	}
 }
 
+func TestConnectAndProtocolCollectors(t *testing.T) {
+	feed := func(m *metrics.Metrics) string {
+		m.ProxyConnected("answered", 20*time.Millisecond)
+		m.ProxyConnected("timeout", 3*time.Second)
+		m.ConnectRetried(true)
+		m.ConnectRetried(false)
+		m.RequestFinished(metrics.Request{Host: "a.example", Method: "GET", Status: 200, Proto: "h2"})
+		m.RequestFinished(metrics.Request{Host: "a.example", Method: "GET", Status: 502})
+		return scrape(t, m)
+	}
+	on, err := metrics.New(metrics.Options{Collectors: metrics.Collectors{Connect: true, Protocols: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := feed(on)
+	for _, want := range []string{
+		`tip_proxy_connect_duration_seconds_count{result="answered"} 1`,
+		`tip_proxy_connect_duration_seconds_count{result="timeout"} 1`,
+		`tip_proxy_connect_duration_seconds_bucket{result="answered",le="0.025"} 1`,
+		`tip_proxy_connect_duration_seconds_bucket{result="timeout",le="2"} 0`,
+		`tip_proxy_connect_duration_seconds_bucket{result="timeout",le="3"} 1`,
+		`tip_connect_retries_total{outcome="recovered"} 1`,
+		`tip_connect_retries_total{outcome="failed"} 1`,
+		`tip_responses_total{proto="h2"} 1`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `tip_responses_total{proto=""}`) {
+		t.Error("a request that got no response from the origin was counted under an empty protocol")
+	}
+	off, err := metrics.New(metrics.Options{Collectors: metrics.Collectors{Requests: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out = feed(off)
+	for _, name := range []string{"tip_proxy_connect_duration_seconds", "tip_connect_retries_total", "tip_responses_total"} {
+		if strings.Contains(out, name) {
+			t.Errorf("%s is exported with its collector off", name)
+		}
+	}
+}
+
 func TestInflightReturnsToZeroAndPartialCollectors(t *testing.T) {
 	m, err := metrics.New(metrics.Options{Collectors: metrics.Collectors{Requests: true, Bandwidth: false}})
 	if err != nil {

@@ -83,6 +83,8 @@ type Collectors struct {
 	ValidationErrors bool `zog:"validation_errors"`
 	Clients          bool `zog:"clients"`
 	Tunnels          bool `zog:"tunnels"`
+	Connect          bool `zog:"connect"`
+	Protocols        bool `zog:"protocols"`
 }
 
 type Route struct {

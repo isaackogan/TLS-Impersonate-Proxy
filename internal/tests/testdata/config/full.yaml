@@ -49,6 +49,8 @@ metrics:
     validation_errors: true
     clients: false
     tunnels: true
+    connect: false
+    protocols: true
   routes:
     - name: room
       host: www.example.com
