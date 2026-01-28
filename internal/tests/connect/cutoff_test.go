@@ -79,7 +79,7 @@ func TestNoDialMeansNothingWasTimed(t *testing.T) {
 func TestSilentTunnelIsGivenUpOn(t *testing.T) {
 	hop := testutil.NewHop(t)
 	hop.Reply(func(*http.Request) *testutil.HopReply { return &testutil.HopReply{Silent: true} })
-	conn, err := cutoffDialer(t, hop, connect.Options{ConnectTimeout: time.Second, FirstByteTimeout: cutoff}).DialContext(context.Background(), "tcp", "example.invalid:443")
+	conn, err := cutoffDialer(t, hop, connect.Options{ConnectTimeout: time.Second, FirstByteTimeout: cutoff}).DialContext(connect.WithHandshake(context.Background()), "tcp", "example.invalid:443")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestSilentTunnelIsGivenUpOn(t *testing.T) {
 
 func TestTunnelThatHasSpokenIsNeverCut(t *testing.T) {
 	hop := testutil.NewHop(t)
-	conn, err := cutoffDialer(t, hop, connect.Options{ConnectTimeout: time.Second, FirstByteTimeout: cutoff}).DialContext(context.Background(), "tcp", echo(t))
+	conn, err := cutoffDialer(t, hop, connect.Options{ConnectTimeout: time.Second, FirstByteTimeout: cutoff}).DialContext(connect.WithHandshake(context.Background()), "tcp", echo(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestTunnelThatHasSpokenIsNeverCut(t *testing.T) {
 
 func TestCallersOwnDeadlineStillApplies(t *testing.T) {
 	hop := testutil.NewHop(t)
-	conn, err := cutoffDialer(t, hop, connect.Options{FirstByteTimeout: time.Second}).DialContext(context.Background(), "tcp", echo(t))
+	conn, err := cutoffDialer(t, hop, connect.Options{FirstByteTimeout: time.Second}).DialContext(connect.WithHandshake(context.Background()), "tcp", echo(t))
 	if err != nil {
 		t.Fatal(err)
 	}

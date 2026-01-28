@@ -140,7 +140,7 @@ Three keys under `upstream` decide how long TIP waits for a connection, as disti
 | Key | Default | Bounds |
 |---|---|---|
 | `connect_timeout` | `3s` | the upstream proxy: from dialing it to its answer to the CONNECT |
-| `tls_handshake_timeout` | `3s` | a tunnel that is up: until the destination's first byte comes through it |
+| `tls_handshake_timeout` | `3s` | a tunnel that is up, to an `https` destination: until its first byte comes through |
 | `connect_retries` | `1` | how many more times a request is tried when no connection came up; `0` turns it off, `3` is the most |
 
 Neither timeout touches a request once it has a connection: the wait for response headers is still `upstream.timeout` and `X-Tip-Timeout`. Without an upstream proxy the two are added together and bound the dial and TLS handshake as one.

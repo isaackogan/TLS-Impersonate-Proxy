@@ -37,6 +37,9 @@ func (c *Client) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, ErrClosed
 	}
 	ctx := profiles.WithRequestKind(r.Context(), profiles.NavigationRequest)
+	if r.URL.Scheme == "https" {
+		ctx = connect.WithHandshake(ctx)
+	}
 	if capture, ok := ctx.Value(captureKey{}).(*Capture); ok {
 		trace := &ehttptrace.ClientTrace{
 			GotConn:          func(ehttptrace.GotConnInfo) { capture.Connected.Store(true) },

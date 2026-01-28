@@ -4,6 +4,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,20 @@ func TestSlowOriginIsNotCutByEitherCutoff(t *testing.T) {
 		if resp.StatusCode != http.StatusOK || time.Since(start) < 600*time.Millisecond {
 			t.Fatalf("via %v: status %d after %s, headers %v", via, resp.StatusCode, time.Since(start), resp.Header)
 		}
+	}
+}
+
+func TestSlowPlainOriginIsNotCutByTheHandshakeCutoff(t *testing.T) {
+	h := newHarnessWithUpstream(t, impatient, nil)
+	hop := testutil.NewHop(t)
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(2 * cutoff)
+		io.WriteString(w, `{"path":"`+r.URL.Path+`"}`)
+	}))
+	t.Cleanup(origin.Close)
+	resp, echoed := h.get(t, origin.URL+"/plain", "X-Tip-Proxy", "http://"+hop.Addr)
+	if resp.StatusCode != http.StatusOK || echoed["path"] != "/plain" {
+		t.Fatalf("status %d headers %v: with no handshake to wait for, a slow answer is the request's own business", resp.StatusCode, resp.Header)
 	}
 }
 

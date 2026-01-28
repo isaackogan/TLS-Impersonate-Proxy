@@ -136,6 +136,15 @@ type Options struct {
 	FirstByteTimeout time.Duration
 }
 
+type handshakeKey struct{}
+
+// WithHandshake marks a request whose tunnel carries a TLS handshake: the target owes that tunnel a prompt first
+// byte, so FirstByteTimeout applies. Without the mark the first bytes back are the response itself, and how long
+// that may take is the request's business.
+func WithHandshake(ctx context.Context) context.Context {
+	return context.WithValue(ctx, handshakeKey{}, true)
+}
+
 type Dialer struct {
 	host string
 	auth string
@@ -192,7 +201,7 @@ func (d *Dialer) DialContext(ctx context.Context, network, addr string) (net.Con
 		defer cancel()
 	}
 	conn, err := d.tunnel(ctx, memo, network, addr)
-	if err != nil || d.opts.FirstByteTimeout <= 0 {
+	if err != nil || d.opts.FirstByteTimeout <= 0 || ctx.Value(handshakeKey{}) == nil {
 		return conn, err
 	}
 	return &awaited{Conn: conn, deadline: time.Now().Add(d.opts.FirstByteTimeout)}, nil

@@ -21,7 +21,7 @@ upstream:
   verify_certificates: false   # surf skips verification by default; true for strict deployments
   timeout: 30s                 # ceiling on time to response headers; X-Tip-Timeout can only shorten it
   connect_timeout: 3s          # the upstream proxy: from dialing it to its answer to the CONNECT
-  tls_handshake_timeout: 3s    # a tunnel that is up: until the destination's first byte comes through it
+  tls_handshake_timeout: 3s    # a tunnel that is up, to an https destination: until its first byte comes through
   connect_retries: 1           # more tries for a request whose connection never came up; 0 to 3, 0 turns it off
 
 directives:
