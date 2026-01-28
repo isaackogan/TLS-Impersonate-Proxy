@@ -25,7 +25,8 @@ type Hop struct {
 // HopReply is the hop's answer to a CONNECT. A nil reply or a 2xx status tunnels, with Banner written right
 // after the status line before any target bytes; a non-2xx status is sent with Header and Body; Stall never answers;
 // Drop answers 200, takes the first bytes the client sends and closes without a byte back; Silent answers 200 and
-// then takes whatever the client sends without ever writing; Delay waits that long before any of the above.
+// then takes whatever the client sends without ever writing; Delay waits that long before any of the above;
+// Target is where the tunnel goes instead of the host the CONNECT named, as a hop that resolves the name would.
 type HopReply struct {
 	Status int
 	Header http.Header
@@ -35,6 +36,7 @@ type HopReply struct {
 	Drop   bool
 	Silent bool
 	Delay  time.Duration
+	Target string
 }
 
 func NewHop(t testing.TB) *Hop { return newHop(t, listen(t)) }
@@ -128,7 +130,11 @@ func (h *Hop) handle(conn net.Conn) {
 		fmt.Fprintf(conn, "Content-Length: %d\r\n\r\n%s", len(r.Body), r.Body)
 		return
 	}
-	target, err := net.Dial("tcp", req.Host)
+	address := req.Host
+	if r != nil && r.Target != "" {
+		address = r.Target
+	}
+	target, err := net.Dial("tcp", address)
 	if err != nil {
 		io.WriteString(conn, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
 		return

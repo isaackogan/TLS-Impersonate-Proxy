@@ -52,6 +52,9 @@ func JaPresets() []string {
 	return names
 }
 
+// Build turns off the HTTP/3 discovery a browser profile brings. Discovery looks the destination up in DNS and
+// races QUIC straight to it, which surf suppresses only for a proxy it dials itself: with hopDialer in place it
+// would go around the proxy. HTTP/3 stays what X-Tip-ForceHttp asks for.
 func Build(s directive.Spec, o Options) (*Client, error) {
 	b := surf.NewClient().Builder()
 	if s.Browser != "" {
@@ -63,6 +66,7 @@ func Build(s directive.Spec, o Options) (*Client, error) {
 			return nil, fmt.Errorf("%s is not available on %s", s.Browser, s.Os)
 		}
 		b = f.base(impersonateOs(b.Impersonate(), s.Os)).With(own, 0)
+		b.HTTP3Settings().Discovery(false)
 		if f.headers != nil {
 			overrides := f.headers(s.Os)
 			b = b.With(func(req *surf.Request) error {
