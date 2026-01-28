@@ -82,6 +82,9 @@ func Build(s directive.Spec, o Options) (*Client, error) {
 	}
 	if s.Http2Settings != nil {
 		h := b.HTTP2Settings()
+		if s.Browser != "" {
+			clearHttp2(h)
+		}
 		applyHttp2(h, s.Http2Settings)
 		if s.Browser == "" {
 			b = h.Set()
@@ -185,6 +188,13 @@ func impersonateOs(im *surf.Impersonate, os string) *surf.Impersonate {
 		return im.IOS()
 	}
 	return im
+}
+
+// clearHttp2 empties every setting the directive can name, so a caller's list replaces the profile's rather than
+// merging into it: surf hands out the profile's own settings, not a fresh set.
+func clearHttp2(h *surf.HTTP2Settings) {
+	h.HeaderTableSize(0).MaxConcurrentStreams(0).InitialWindowSize(0).MaxFrameSize(0).MaxHeaderListSize(0).
+		NoRFC7540Priorities(0).ConnectionFlow(0).InitialStreamID(0)
 }
 
 func applyHttp2(h *surf.HTTP2Settings, s *directive.Http2) {
