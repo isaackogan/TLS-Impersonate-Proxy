@@ -13,8 +13,14 @@ import (
 )
 
 func TestFamiliesAndOses(t *testing.T) {
-	if got := impersonate.Families(); !slices.Equal(got, []string{"chrome", "edge", "firefox"}) {
+	if got := impersonate.Families(); !slices.Equal(got, []string{"chrome", "edge", "firefox", "okhttp"}) {
 		t.Fatalf("families %v", got)
+	}
+	if got := impersonate.RotationFamilies(); !slices.Equal(got, []string{"chrome", "edge", "firefox"}) {
+		t.Fatalf("rotation families %v", got)
+	}
+	if got := impersonate.OSes("okhttp"); !slices.Equal(got, []string{"android"}) {
+		t.Fatalf("okhttp oses %v", got)
 	}
 	if got := impersonate.OSes("edge"); slices.Contains(got, "ios") || len(got) != 4 {
 		t.Fatalf("edge oses %v", got)

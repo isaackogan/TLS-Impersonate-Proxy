@@ -14,7 +14,7 @@ var hex12 = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
 func TestCatalogueShape(t *testing.T) {
 	c := impersonate.Profiles()
-	if len(c.Profiles) != 14 || !hex12.MatchString(c.Revision) {
+	if len(c.Profiles) != 15 || !hex12.MatchString(c.Revision) {
 		t.Fatalf("profiles %d revision %q", len(c.Profiles), c.Revision)
 	}
 	seen := map[string]bool{}
@@ -50,6 +50,10 @@ func TestCatalogueShape(t *testing.T) {
 			}
 			if !strings.Contains(p.SecChUa, `"Google Chrome"`) || p.SecChUaPlatform == "" || p.SecChUaMobile == "" {
 				t.Fatalf("chrome hints %+v", p)
+			}
+		case "OkHttp":
+			if !p.Exclusive || p.Os != "Android" || !p.Mobile || p.SecChUa != "" || !strings.Contains(p.UserAgent, "okhttp/3.12.4") {
+				t.Fatalf("okhttp identity %+v", p)
 			}
 		}
 		got, ok := impersonate.Lookup(strings.ToUpper(p.ID))

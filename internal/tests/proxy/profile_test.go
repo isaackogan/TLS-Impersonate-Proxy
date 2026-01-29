@@ -20,7 +20,7 @@ func TestProfilesEndpoint(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	var c impersonate.Catalogue
-	if err := json.Unmarshal(body, &c); err != nil || len(c.Profiles) != 14 || c.Revision == "" {
+	if err := json.Unmarshal(body, &c); err != nil || len(c.Profiles) != 15 || c.Revision == "" {
 		t.Fatalf("catalogue %v err %v", string(body), err)
 	}
 	if etag := resp.Header.Get("ETag"); etag != `"`+c.Revision+`"` {
@@ -114,5 +114,26 @@ func TestRandomBrowserIsStickyPerTunnel(t *testing.T) {
 	resp, _ := h.get(t, h.upstream.URL+"/edge-ios", "X-Tip-Browser", "Edge", "X-Tip-Os", "IOS")
 	if resp.StatusCode != 418 || !strings.Contains(resp.Header.Get("X-Tip-Error"), "Os: ios is not available for edge") {
 		t.Fatalf("status %d headers %v", resp.StatusCode, resp.Header)
+	}
+}
+
+func TestRandomBrowserNeverPicksExclusiveOkHttp(t *testing.T) {
+	h := newHarness(t, nil)
+	transport := h.client.Transport.(*http.Transport)
+	transport.MaxConnsPerHost = 1
+	transport.MaxIdleConnsPerHost = 1
+	for range 12 {
+		transport.CloseIdleConnections()
+		resp, echoed := h.get(t, h.upstream.URL+"/random-android", "X-Tip-Browser", "Random", "X-Tip-Os", "Android")
+		if resp.StatusCode != 200 {
+			t.Fatalf("status %d", resp.StatusCode)
+		}
+		if ua := echoedHeader(echoed, "User-Agent"); strings.Contains(ua, "okhttp/") {
+			t.Fatalf("random browser chose exclusive OkHttp profile: %q", ua)
+		}
+	}
+	resp, echoed := h.get(t, h.upstream.URL+"/explicit-okhttp", "X-Tip-Browser", "OkHttp", "X-Tip-Os", "Android")
+	if resp.StatusCode != 200 || echoedHeader(echoed, "User-Agent") == "" || !strings.Contains(echoedHeader(echoed, "User-Agent"), "okhttp/3.12.4") {
+		t.Fatalf("explicit OkHttp failed: status %d ua %q", resp.StatusCode, echoedHeader(echoed, "User-Agent"))
 	}
 }

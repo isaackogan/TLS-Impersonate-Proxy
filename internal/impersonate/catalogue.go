@@ -21,6 +21,7 @@ type Profile struct {
 	SecChUa         string `json:"secChUa,omitempty"`
 	SecChUaPlatform string `json:"secChUaPlatform,omitempty"`
 	SecChUaMobile   string `json:"secChUaMobile,omitempty"`
+	Exclusive       bool   `json:"exclusive,omitempty"`
 	family          string
 	platform        string
 }
@@ -32,7 +33,7 @@ type Catalogue struct {
 }
 
 var (
-	official = map[string]string{"chrome": "Chrome", "firefox": "Firefox", "edge": "Edge", "windows": "Windows", "macos": "MacOS", "linux": "Linux", "android": "Android", "ios": "IOS"}
+	official = map[string]string{"chrome": "Chrome", "firefox": "Firefox", "edge": "Edge", "okhttp": "OkHttp", "windows": "Windows", "macos": "MacOS", "linux": "Linux", "android": "Android", "ios": "IOS"}
 
 	catalogueOnce sync.Once
 	catalogue     Catalogue
@@ -75,6 +76,7 @@ func profileFor(f *family, os string) Profile {
 		Mobile:    key.IsMobile(),
 		Fidelity:  "high",
 		UserAgent: f.agent(os),
+		Exclusive: f.exclusive,
 		family:    f.name,
 		platform:  os,
 	}

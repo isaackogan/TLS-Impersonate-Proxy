@@ -57,7 +57,7 @@ func TestBrowserChoiceList(t *testing.T) {
 		t.Fatalf("repeated lines join into one list: %v", d.Browser)
 	}
 	_, issues := directive.Parse(headers("X-Tip-Browser", "Safari"), mustPolicy(t, nil, nil))
-	if len(issues) == 0 || !strings.Contains(issues.Error(), "must be one of Chrome, Firefox, Edge, Random") {
+	if len(issues) == 0 || !strings.Contains(issues.Error(), "must be one of Chrome, Firefox, Edge, OkHttp, Random") {
 		t.Fatalf("issues %v", issues)
 	}
 }

@@ -15,11 +15,15 @@ type family struct {
 	name    string
 	oses    []string
 	base    func(*surf.Impersonate) *surf.Builder
+	build   func(*surf.Builder) *surf.Builder
 	variant func(mobile bool) profiles.Variant
 	hints   bool
 	agent   func(os string) string
 	headers func(os string) map[string]string
 	detect  []string
+	// exclusive families are never selected by random rotation; callers pin
+	// them by profile id or name them explicitly.
+	exclusive bool
 }
 
 func chromeVariant(mobile bool) profiles.Variant {
@@ -95,6 +99,15 @@ var families = map[string]*family{
 		headers: edgeHeaders,
 		detect:  []string{"Edg/", "EdgA/", "EdgiOS/"},
 	},
+	"okhttp": {
+		name:      "okhttp",
+		oses:      []string{"android"},
+		build:     okhttpBase,
+		variant:   func(bool) profiles.Variant { return okhttpVariant },
+		agent:     func(string) string { return okhttpUserAgent },
+		headers:   okhttpHeaders,
+		exclusive: true,
+	},
 }
 
 var detectionOrder = []string{"edge", "firefox", "chrome"}
@@ -103,6 +116,20 @@ func Families() []string {
 	names := make([]string, 0, len(families))
 	for name := range families {
 		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// RotationFamilies are the families a random browser choice may land on.
+// Exclusive families (the native-only OkHttp identity) are omitted so random
+// rotation never selects them.
+func RotationFamilies() []string {
+	names := make([]string, 0, len(families))
+	for name, f := range families {
+		if !f.exclusive {
+			names = append(names, name)
+		}
 	}
 	slices.Sort(names)
 	return names

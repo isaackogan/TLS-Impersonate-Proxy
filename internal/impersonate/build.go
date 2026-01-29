@@ -65,7 +65,11 @@ func Build(s directive.Spec, o Options) (*Client, error) {
 		if s.Os != "" && !slices.Contains(f.oses, s.Os) {
 			return nil, fmt.Errorf("%s is not available on %s", s.Browser, s.Os)
 		}
-		b = f.base(impersonateOs(b.Impersonate(), s.Os)).With(own, 0)
+		if f.build != nil {
+			b = f.build(b)
+		} else {
+			b = f.base(impersonateOs(b.Impersonate(), s.Os)).With(own, 0)
+		}
 		b.HTTP3Settings().Discovery(false)
 		if f.headers != nil {
 			overrides := f.headers(s.Os)

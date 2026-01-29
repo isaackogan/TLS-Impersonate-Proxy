@@ -38,7 +38,7 @@ func lowercase(s *string, _ z.Ctx) error {
 }
 
 var (
-	browsers     = newEnum("Chrome", "Firefox", "Edge", "Random")
+	browsers     = newEnum("Chrome", "Firefox", "Edge", "OkHttp", "Random")
 	oses         = newEnum("Windows", "MacOS", "Linux", "Android", "IOS", "Random")
 	concreteOs   = oses.lower[:5]
 	jaPresets    = newEnum("Android", "Chrome", "Chrome158", "Edge", "Edge85", "Edge106", "Firefox", "Firefox55", "Firefox56", "Firefox63", "Firefox65", "Firefox99", "Firefox102", "Firefox105", "Firefox120", "Firefox148", "Firefox160", "IOS", "IOS11", "IOS12", "IOS13", "IOS14", "Randomized", "RandomizedALPN", "RandomizedNoALPN", "Safari", "Safari26_3")

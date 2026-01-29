@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -129,7 +130,11 @@ func (s *Server) resolve(t *tunnel, d directive.Directive) (directive.Directive,
 			return d, true
 		}
 	}
-	resolved, ok := d.Resolve(impersonate.Families(), impersonate.OSes, s.pick)
+	families := impersonate.Families()
+	if slices.Contains(d.Browser, "random") {
+		families = impersonate.RotationFamilies()
+	}
+	resolved, ok := d.Resolve(families, impersonate.OSes, s.pick)
 	if !ok {
 		return d, false
 	}
