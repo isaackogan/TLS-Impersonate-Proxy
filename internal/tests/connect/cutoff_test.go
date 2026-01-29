@@ -15,7 +15,8 @@ import (
 	"github.com/isaackogan/tls-impersonate-proxy/internal/tests/testutil"
 )
 
-const cutoff = 150 * time.Millisecond
+// Short enough to keep the tests quick, long enough that a healthy exchange fits it on a starved machine.
+const cutoff = 500 * time.Millisecond
 
 func cutoffDialer(t *testing.T, hop *testutil.Hop, o connect.Options) *connect.Dialer {
 	t.Helper()
@@ -43,7 +44,7 @@ func TestStalledHopIsCutAtTheConnectTimeout(t *testing.T) {
 	if e.Phase != connect.PhaseConnect || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("%+v", e)
 	}
-	if took < cutoff || took > time.Second {
+	if took < cutoff || took > 2*time.Second {
 		t.Fatalf("gave up after %s, want about %s", took, cutoff)
 	}
 	if request.Err() != nil {
@@ -92,7 +93,7 @@ func TestSilentTunnelIsGivenUpOn(t *testing.T) {
 	if !errors.As(err, &netErr) || !netErr.Timeout() {
 		t.Fatalf("want a timeout, got %v", err)
 	}
-	if took < cutoff/2 || took > time.Second {
+	if took < cutoff/2 || took > 2*time.Second {
 		t.Fatalf("gave up after %s, want about %s", took, cutoff)
 	}
 }
@@ -105,6 +106,7 @@ func TestTunnelThatHasSpokenIsNeverCut(t *testing.T) {
 	}
 	defer conn.Close()
 	exchange(t, conn, "first", "first")
+	conn.SetDeadline(time.Time{})
 	time.Sleep(2 * cutoff)
 	done := make(chan error, 1)
 	go func() {

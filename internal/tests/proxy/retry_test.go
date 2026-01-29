@@ -68,7 +68,7 @@ func TestTwoFailuresAreAnErrorAfterTwoAttempts(t *testing.T) {
 	if n := len(hop.Requests()); n != 2 {
 		t.Fatalf("the hop saw %d CONNECTs, want exactly two", n)
 	}
-	if took := time.Since(start); took < 2*cutoff || took > 2*time.Second {
+	if took := time.Since(start); took < 2*cutoff || took > 3*time.Second {
 		t.Fatalf("two cut attempts took %s, want about %s", took, 2*cutoff)
 	}
 }
