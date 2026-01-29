@@ -1,6 +1,7 @@
 # TLS Impersonate Proxy
 
 [![ci](https://github.com/isaackogan/tls-impersonate-proxy/actions/workflows/ci.yml/badge.svg)](https://github.com/isaackogan/tls-impersonate-proxy/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/isaackogan/tls-impersonate-proxy)](https://github.com/isaackogan/tls-impersonate-proxy/releases/latest)
 [![license](https://img.shields.io/github/license/isaackogan/tls-impersonate-proxy)](LICENSE)
 
 TIP is an HTTP proxy that makes any client look like a real browser on the wire. Point your HTTP library at it, name the browser you want in `X-Tip-*` request headers, and the destination sees that browser's TLS ClientHello, HTTP/2 settings and header order. The response comes back as the destination sent it.
@@ -17,7 +18,7 @@ client ◀── response, as sent ── TIP ◀──────────�
 ```sh
 touch tip.yaml   # an empty file is a valid configuration
 docker run -d --name tip -p 8080:8080 -v tip-ca:/var/lib/tip \
-  -v "$PWD/tip.yaml:/etc/tip/tip.yaml:ro" ghcr.io/isaackogan/tls-impersonate-proxy:edge
+  -v "$PWD/tip.yaml:/etc/tip/tip.yaml:ro" ghcr.io/isaackogan/tls-impersonate-proxy:0.1.0
 
 curl -s http://localhost:8080/ca.pem -o tip-ca.pem
 
