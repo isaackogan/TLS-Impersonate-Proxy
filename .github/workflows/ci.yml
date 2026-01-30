@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   pull_request:
+env:
+  # Two transitive modules are no longer reachable through proxy.golang.org; the
+  # fallback mirror carries the cached releases. go.sum still verifies every zip.
+  GOPROXY: https://proxy.golang.org,https://goproxy.cn,direct
 jobs:
   test:
     runs-on: ubuntu-latest

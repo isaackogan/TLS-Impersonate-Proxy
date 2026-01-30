@@ -1,5 +1,6 @@
 FROM golang:1.27 AS build
 ARG VERSION=dev
+ENV GOPROXY=https://proxy.golang.org,https://goproxy.cn,direct
 WORKDIR /src
 COPY go.work ./
 COPY cmd/tip/go.mod cmd/tip/go.sum ./cmd/tip/
