@@ -26,3 +26,6 @@ coverage.*
 
 # stray local builds
 /tip
+
+# vendored modules are tracked whole
+!vendor/**
