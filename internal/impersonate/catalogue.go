@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -103,9 +104,14 @@ func fingerprintDigest(v profiles.Variant) string {
 		for _, suite := range v.HelloSpec.CipherSuites {
 			fmt.Fprintf(&b, "%d,", suite)
 		}
+		// surf shuffles Chrome's extensions once per process, as Chrome does per connection: their order is
+		// no part of the identity, or every replica would serve ids of its own.
+		extensions := make([]string, 0, len(v.HelloSpec.Extensions))
 		for _, ext := range v.HelloSpec.Extensions {
-			fmt.Fprintf(&b, "%T;", ext)
+			extensions = append(extensions, fmt.Sprintf("%T", ext))
 		}
+		slices.Sort(extensions)
+		b.WriteString(strings.Join(extensions, ";"))
 	} else {
 		b.WriteString(v.HelloID.Str())
 	}

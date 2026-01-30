@@ -2,6 +2,8 @@ package impersonate_test
 
 import (
 	"net/http"
+	"os"
+	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -85,6 +87,42 @@ func TestProfileYieldsItsExactUserAgent(t *testing.T) {
 		}
 		if seen.Header.Get("Sec-Ch-Ua") != p.SecChUa {
 			t.Fatalf("%s/%s: wire sec-ch-ua %q, catalogue %q", p.Browser, p.Os, seen.Header.Get("Sec-Ch-Ua"), p.SecChUa)
+		}
+	}
+}
+
+const printCatalogueEnv = "TIP_TEST_PRINT_CATALOGUE"
+
+func catalogueLine() string {
+	c := impersonate.Profiles()
+	ids := make([]string, 0, len(c.Profiles))
+	for _, p := range c.Profiles {
+		ids = append(ids, p.Browser+"/"+p.Os+"="+p.ID)
+	}
+	return c.Revision + " " + strings.Join(ids, ",")
+}
+
+func TestCatalogueIsTheSameInEveryProcess(t *testing.T) {
+	if os.Getenv(printCatalogueEnv) != "" {
+		os.Stdout.WriteString("catalogue " + catalogueLine() + "\n")
+		return
+	}
+	want := "catalogue " + catalogueLine()
+	for replica := 0; replica < 4; replica++ {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestCatalogueIsTheSameInEveryProcess$")
+		cmd.Env = append(os.Environ(), printCatalogueEnv+"=1")
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("replica %d: %v", replica, err)
+		}
+		got := ""
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(line, "catalogue ") {
+				got = line
+			}
+		}
+		if got != want {
+			t.Fatalf("replica %d serves another catalogue\n got %s\nwant %s", replica, got, want)
 		}
 	}
 }
