@@ -48,11 +48,15 @@ func observe(t *testing.T, client *http.Client, headers ...string) fingerprint {
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
+	tipError := resp.Header.Get("X-Tip-Error")
 	if resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusGatewayTimeout {
-		t.Skipf("live fingerprint service unreachable through tip: %s", resp.Header.Get("X-Tip-Error"))
+		t.Skipf("live fingerprint service unreachable through tip: %s", tipError)
+	}
+	if resp.StatusCode != http.StatusOK && tipError == "" {
+		t.Skipf("live fingerprint service answered %d", resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status %d: %v %s", resp.StatusCode, resp.Header.Values("X-Tip-Error"), body)
+		t.Fatalf("status %d: %s %s", resp.StatusCode, tipError, body)
 	}
 	var fp fingerprint
 	if err := json.Unmarshal(body, &fp); err != nil {
