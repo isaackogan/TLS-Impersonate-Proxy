@@ -1,0 +1,10 @@
+server:
+  listen: "127.0.0.1:0"
+tls:
+  ca_cert: CA_DIR/ca.pem
+  ca_key: CA_DIR/ca.key
+metrics:
+  listen: "127.0.0.1:0"
+logging:
+  level: debug
+  format: json

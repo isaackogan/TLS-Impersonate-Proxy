@@ -29,3 +29,6 @@ coverage.*
 
 # vendored modules are tracked whole
 !vendor/**
+
+# so are test fixtures
+!internal/tests/testdata/**
